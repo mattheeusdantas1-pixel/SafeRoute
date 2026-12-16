@@ -3,8 +3,10 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.20"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21"
     id("com.google.gms.google-services")
+    // KSP: o Room usa ele para gerar o código do banco na hora de compilar
+    id("com.google.devtools.ksp") version "2.3.4"
     // Tem que ser o último plugin da lista
     id("com.google.android.libraries.mapsplatform.secrets-gradle-plugin")
 }
@@ -45,9 +47,9 @@ android {
         }
     }
     compileOptions {
-        // 17 porque a biblioteca do mapa foi compilada para JVM 17
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        // 21 porque o Room (com o KSP) pede Java 21 ou mais. Antes era 17, por causa da biblioteca do mapa
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
     buildFeatures {
         compose = true
@@ -90,6 +92,13 @@ dependencies {
 
     // Prática 10: trabalho em background (lembrete do trajeto) e notificação
     implementation("androidx.work:work-runtime-ktx:2.12.0")
+
+    // Prática 11: banco de dados local (Room)
+    val room_version = "2.8.4"
+    implementation("androidx.room:room-runtime:$room_version")
+    implementation("androidx.room:room-ktx:$room_version")
+    // ksp (e não implementation): o compilador do Room só é usado na hora de compilar
+    ksp("androidx.room:room-compiler:$room_version")
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
