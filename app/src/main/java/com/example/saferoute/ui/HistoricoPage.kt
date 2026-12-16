@@ -35,17 +35,27 @@ import java.util.Locale
 private fun formatarData(ms: Long): String =
     SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(Date(ms))
 
+// Texto vem do strings.xml, por isso precisa ser @Composable (usa stringResource)
+@Composable
 private fun formatarDuracao(inicio: Long, fim: Long?): String {
-    if (fim == null) return "em andamento"
+    if (fim == null) return stringResource(R.string.historico_duracao_andamento)
 
-    val minutos = (fim - inicio) / 60000
-    return "$minutos min"
+    val minutos = ((fim - inicio) / 60000).toInt()
+    return stringResource(R.string.historico_minutos, minutos)
 }
 
 @Composable
 private fun ItemHistorico(trajeto: Trajeto) {
     val seguro = trajeto.status == StatusTrajeto.SEGURO
     val emAndamento = trajeto.status == StatusTrajeto.EM_ANDAMENTO
+    // Mesmo texto no ícone (leitor de tela) e embaixo do destino: status nunca só por cor
+    val textoStatus = stringResource(
+        when {
+            seguro -> R.string.status_seguro
+            emAndamento -> R.string.status_em_andamento
+            else -> R.string.status_alerta
+        }
+    )
 
     Card(
         modifier = Modifier
@@ -62,11 +72,7 @@ private fun ItemHistorico(trajeto: Trajeto) {
                     emAndamento -> Icons.Filled.Schedule
                     else -> Icons.Filled.Warning
                 },
-                contentDescription = when {
-                    seguro -> "Seguro"
-                    emAndamento -> "Em andamento"
-                    else -> "Alerta"
-                }
+                contentDescription = textoStatus
             )
 
             Spacer(Modifier.width(12.dp))
@@ -75,30 +81,22 @@ private fun ItemHistorico(trajeto: Trajeto) {
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    trajeto.destino ?: "Sem destino",
+                    trajeto.destino ?: stringResource(R.string.historico_sem_destino),
                     style = MaterialTheme.typography.titleMedium
                 )
 
                 Text(formatarData(trajeto.inicio))
 
-                Text("Duração: ${formatarDuracao(trajeto.inicio, trajeto.fim)}")
+                Text(stringResource(R.string.historico_duracao, formatarDuracao(trajeto.inicio, trajeto.fim)))
 
                 Text(
-                    "Distância: ${
-                        "%.1f".format(
-                            Locale("pt", "BR"),
-                            trajeto.distanciaMetros / 1000
-                        )
-                    } km"
+                    stringResource(
+                        R.string.historico_distancia,
+                        "%.1f".format(Locale("pt", "BR"), trajeto.distanciaMetros / 1000)
+                    )
                 )
 
-                Text(
-                    when {
-                        seguro -> "Seguro"
-                        emAndamento -> "Em andamento"
-                        else -> "Alerta"
-                    }
-                )
+                Text(textoStatus)
             }
         }
     }
