@@ -7,13 +7,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.saferoute.db.fb.FBContato
-import com.example.saferoute.db.fb.FBDatabase
-import com.example.saferoute.db.fb.FBTrajeto
-import com.example.saferoute.db.fb.FBUser
-import com.example.saferoute.db.fb.toFBContato
-import com.example.saferoute.db.fb.toFBTrajeto
-import com.example.saferoute.db.fb.toFBUser
 import com.example.saferoute.model.AlertaSos
 import com.example.saferoute.model.Contato
 import com.example.saferoute.model.Localizacao
@@ -21,6 +14,7 @@ import com.example.saferoute.model.StatusTrajeto
 import com.example.saferoute.model.Trajeto
 import com.example.saferoute.model.Usuario
 import com.example.saferoute.monitor.TrajetoMonitor
+import com.example.saferoute.repo.Repository
 import com.example.saferoute.ui.nav.Route
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,14 +33,14 @@ const val METROS_POR_MINUTO = 80.0           // distância simulada (GPS de verd
 private const val ADIAMENTO_MS = 15 * MINUTO
 const val TEMPO_RESPOSTA_CHECKIN_MS = 5 * MINUTO
 
-// O ViewModel não fala com o Firebase direto: usa o FBDatabase e é avisado pelo Listener.
+// O ViewModel não fala com o Firebase nem com o Room direto: usa o Repository e é avisado pelo Listener.
 // O lembrete em background também não é com ele: quem liga e desliga é o TrajetoMonitor
 class MainViewModel(
-    private val db: FBDatabase,
+    private val repository: Repository,
     private val monitor: TrajetoMonitor
-) : ViewModel(), FBDatabase.Listener {
+) : ViewModel(), Repository.Listener {
     init {
-        db.setListener(this)
+        repository.setListener(this)
         // Se o app foi reaberto, o trajeto (que só vive na memória) já se perdeu.
         // Então não pode sobrar lembrete, aviso de check-in nem notificação antiga
         monitor.cancelar()
@@ -67,10 +61,11 @@ class MainViewModel(
     val contatos
         get() = _contatos.toList()
 
-    // ===== OUVINTE DO BANCO (FBDatabase.Listener) =====
+    // ===== OUVINTE DO REPOSITORY (Repository.Listener) =====
+    // Os dados já chegam nos tipos do app (Usuario, Contato, Trajeto), sem conversão
 
-    override fun onUserLoaded(user: FBUser) {
-        usuario = user.toUsuario()
+    override fun onUserLoaded(user: Usuario) {
+        usuario = user
     }
 
     // Saiu da conta: limpa tudo que era da pessoa
@@ -82,21 +77,21 @@ class MainViewModel(
         historico = emptyList()
     }
 
-    override fun onContatoAdded(contato: FBContato) {
-        val novo = contato.toContato()
-        if (_contatos.none { it.id == novo.id }) _contatos.add(novo)
+    // O none evita contato repetido (o mesmo id não entra duas vezes na lista)
+    override fun onContatoAdded(contato: Contato) {
+        if (_contatos.none { it.id == contato.id }) _contatos.add(contato)
     }
 
-    override fun onContatoRemoved(contato: FBContato) {
+    override fun onContatoRemoved(contato: Contato) {
         _contatos.removeAll { it.id == contato.id }
     }
 
-    override fun onTrajetoAdded(trajeto: FBTrajeto) {
-        guardarNoHistorico(trajeto.toTrajeto())
+    override fun onTrajetoAdded(trajeto: Trajeto) {
+        guardarNoHistorico(trajeto)
     }
 
-    override fun onTrajetoUpdated(trajeto: FBTrajeto) {
-        guardarNoHistorico(trajeto.toTrajeto())
+    override fun onTrajetoUpdated(trajeto: Trajeto) {
+        guardarNoHistorico(trajeto)
     }
 
     // Se o id já existe, troca; senão entra. O mais recente fica no topo.
@@ -121,7 +116,7 @@ class MainViewModel(
         if (erro == null) {
             val novo = usuario.copy(nome = nome.trim())
             usuario = novo
-            db.salvarUsuario(novo.toFBUser())
+            repository.salvarUsuario(novo)
         }
         return erro
     }
@@ -130,13 +125,13 @@ class MainViewModel(
     fun alterarGestoSacudir(ativo: Boolean) {
         val novo = usuario.copy(gestoSacudirAtivo = ativo)
         usuario = novo
-        db.salvarUsuario(novo.toFBUser())
+        repository.salvarUsuario(novo)
     }
 
     // Lembretes de trajeto: liga/desliga e guarda no Firebase
     fun alterarLembretes(ativo: Boolean) {
         usuario = usuario.copy(lembretesTrajeto = ativo)
-        db.atualizarLembretes(ativo)
+        repository.atualizarLembretes(ativo)
         // Se já tem trajeto em andamento, o lembrete liga ou desliga na hora
         val t = trajetoAtual
         if (t != null) {
@@ -167,13 +162,13 @@ class MainViewModel(
                 parentesco = parentesco.trim().ifBlank { null },
                 email = email.trim().ifBlank { null }
             )
-            db.adicionarContato(contato.toFBContato())
+            repository.adicionarContato(contato)
         }
         return erro
     }
 
     fun removerContato(contato: Contato) {
-        db.removerContato(contato.toFBContato())
+        repository.removerContato(contato)
     }
 
     // ===== TRAJETO, SOS E HISTÓRICO =====
@@ -274,7 +269,7 @@ class MainViewModel(
             // se um SOS tinha marcado como ALERTA, continua ALERTA
             status = if (trajeto.status == StatusTrajeto.ALERTA) StatusTrajeto.ALERTA else StatusTrajeto.SEGURO
         )
-        db.salvarTrajeto(terminado.toFBTrajeto())
+        repository.salvarTrajeto(terminado)
         trajetoAtual = null
         // Chegou: não tem mais o que lembrar
         monitor.cancelar()
@@ -346,22 +341,22 @@ class MainViewModel(
                 status = StatusTrajeto.ALERTA
             )
         }
-        db.salvarTrajeto(registro.toFBTrajeto())
+        repository.salvarTrajeto(registro)
         trajetoAtual = null
         sosAtual = null
         checkinPendente = false
     }
 }
 
-// A Factory existe porque o ViewModel precisa de dois parâmetros: o banco e o monitor
+// A Factory existe porque o ViewModel precisa de dois parâmetros: o repository e o monitor
 class MainViewModelFactory(
-    private val db: FBDatabase,
+    private val repository: Repository,
     private val monitor: TrajetoMonitor
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MainViewModel::class.java)) {
-            return MainViewModel(db, monitor) as T
+            return MainViewModel(repository, monitor) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

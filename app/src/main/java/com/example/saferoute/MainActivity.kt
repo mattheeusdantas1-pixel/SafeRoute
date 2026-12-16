@@ -31,8 +31,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.saferoute.api.WeatherService
 import com.example.saferoute.db.fb.FBDatabase
+import com.example.saferoute.db.local.LocalDatabase
 import com.example.saferoute.monitor.CheckinWorker
 import com.example.saferoute.monitor.TrajetoMonitor
+import com.example.saferoute.repo.Repository
 import com.example.saferoute.ui.LugarViewModel
 import com.example.saferoute.ui.LugarViewModelFactory
 import com.example.saferoute.ui.nav.BottomNavBar
@@ -71,7 +73,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // applicationContext no monitor: ele vive dentro do ViewModel e não pode segurar a Activity
         val viewModel: MainViewModel by viewModels {
-            MainViewModelFactory(FBDatabase(), TrajetoMonitor(applicationContext))
+            // Um arquivo de banco local por usuário: assim os contatos de uma conta
+            // não aparecem na outra se duas pessoas usarem o mesmo celular
+            val uid = Firebase.auth.currentUser?.uid ?: "sem_usuario"
+            val repository = Repository(FBDatabase(), LocalDatabase(applicationContext, "db_$uid"))
+            MainViewModelFactory(repository, TrajetoMonitor(applicationContext))
         }
         // Mesmo padrão do MainViewModel: criado aqui e passado para baixo
         val lugarViewModel: LugarViewModel by viewModels {
