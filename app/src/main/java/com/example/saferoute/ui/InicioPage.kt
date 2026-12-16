@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -38,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.saferoute.MAX_CONTATOS
 import com.example.saferoute.MainViewModel
@@ -165,7 +167,13 @@ private val RECIFE = Localizacao(-8.05, -34.9, "Recife")
 // Clima atual de Recife. Fica na parte que rola, para o SOS não sair do lugar
 @Composable
 private fun CardClima(lugarViewModel: LugarViewModel) {
-    val clima = lugarViewModel.clima(RECIFE)
+    val chave = chaveDoLocal(RECIFE)
+    val climas = lugarViewModel.clima.collectAsStateWithLifecycle(emptyMap()).value
+    val clima = climas[chave] ?: Clima.CARREGANDO
+    // Pede o clima uma vez; quando ele chega (o valor muda), pede o ícone
+    LaunchedEffect(chave) { lugarViewModel.carregarClima(chave) }
+    LaunchedEffect(climas[chave]) { lugarViewModel.carregarBitmap(chave) }
+
     Card(modifier = Modifier.fillMaxWidth(), colors = coresCard()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -187,10 +195,10 @@ private fun CardClima(lugarViewModel: LugarViewModel) {
                     contentDescription = clima.desc
                 )
                 Text(
-                    text = if (clima == Clima.CARREGANDO) {
-                        stringResource(R.string.clima_carregando)
-                    } else {
-                        stringResource(R.string.clima_agora_linha, clima.desc, clima.temp)
+                    text = when (clima) {
+                        Clima.CARREGANDO -> stringResource(R.string.clima_carregando)
+                        Clima.ERROR -> stringResource(R.string.clima_indisponivel)
+                        else -> stringResource(R.string.clima_agora_linha, clima.desc, clima.temp)
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f)

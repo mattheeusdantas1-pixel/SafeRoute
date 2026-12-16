@@ -16,5 +16,11 @@ data class Clima(
             data = "CARREGANDO", desc = "CARREGANDO",
             temp = -1.0, imgUrl = "CARREGANDO", bitmap = null
         )
+
+        // Marcador de "deu errado" (sem internet ou a API não respondeu)
+        val ERROR = Clima(
+            data = "ERROR", desc = "ERROR",
+            temp = -999.0, imgUrl = "ERROR", bitmap = null
+        )
     }
 }

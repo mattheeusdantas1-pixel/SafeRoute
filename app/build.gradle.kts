@@ -70,6 +70,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+    // Prática 12: collectAsStateWithLifecycle, para a tela ler os flows
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
 
     // Prática 04: Google Maps
     implementation("com.google.android.gms:play-services-maps:20.0.0")

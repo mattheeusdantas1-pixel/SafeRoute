@@ -38,6 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.saferoute.MAX_ADIAMENTOS
 import com.example.saferoute.METROS_POR_MINUTO
@@ -50,15 +51,26 @@ import com.example.saferoute.ui.theme.VerdeAgua
 import kotlinx.coroutines.delay
 import java.util.Locale
 
+// Lê o clima de um ponto no flow e dispara as buscas (sempre em LaunchedEffect)
+@Composable
+private fun climaDoPonto(lugarViewModel: LugarViewModel, local: Localizacao): Clima {
+    val chave = chaveDoLocal(local)
+    val climas = lugarViewModel.clima.collectAsStateWithLifecycle(emptyMap()).value
+    LaunchedEffect(chave) { lugarViewModel.carregarClima(chave) }
+    // Quando o clima chega o valor muda, e aí busca o ícone
+    LaunchedEffect(climas[chave]) { lugarViewModel.carregarBitmap(chave) }
+    return climas[chave] ?: Clima.CARREGANDO
+}
+
 // Linha de clima do destino: "Carregando..." até a resposta da API chegar
 @Composable
 private fun LinhaClima(lugarViewModel: LugarViewModel, local: Localizacao) {
-    val clima = lugarViewModel.clima(local)
+    val clima = climaDoPonto(lugarViewModel, local)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Enquanto carrega, imgUrl é "CARREGANDO" (URL inválida): o Coil cai no "loading"
+        // Carregando ou com erro, imgUrl é uma URL inválida: o Coil cai no "loading"
         AsyncImage(
             model = clima.imgUrl,
             modifier = Modifier.size(32.dp),
@@ -67,10 +79,10 @@ private fun LinhaClima(lugarViewModel: LugarViewModel, local: Localizacao) {
             contentDescription = clima.desc
         )
         Text(
-            text = if (clima == Clima.CARREGANDO) {
-                stringResource(R.string.clima_carregando)
-            } else {
-                stringResource(R.string.clima_destino, clima.desc, clima.temp)
+            text = when (clima) {
+                Clima.CARREGANDO -> stringResource(R.string.clima_carregando)
+                Clima.ERROR -> stringResource(R.string.clima_indisponivel)
+                else -> stringResource(R.string.clima_destino, clima.desc, clima.temp)
             },
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f)
@@ -78,22 +90,20 @@ private fun LinhaClima(lugarViewModel: LugarViewModel, local: Localizacao) {
     }
 }
 
-// Texto do balão do marcador. Null enquanto o clima carrega (o balão fica com o endereço)
+// Texto do balão do marcador. Null enquanto carrega ou se deu erro (o balão fica com o endereço)
 @Composable
 private fun descricaoClima(lugarViewModel: LugarViewModel, local: Localizacao?): String? {
     if (local == null) return null
-    val clima = lugarViewModel.clima(local)
-    if (clima == Clima.CARREGANDO) return null
+    val clima = climaDoPonto(lugarViewModel, local)
+    if (clima == Clima.CARREGANDO || clima == Clima.ERROR) return null
     return stringResource(R.string.clima_agora_linha, clima.desc, clima.temp)
 }
 
-// Ícone do clima como Bitmap para o marcador. Null enquanto carrega: o mapa mostra o pino padrão
+// Ícone do clima como Bitmap para o marcador. Sem bitmap, o mapa mostra o pino padrão
 @Composable
 private fun iconeClima(lugarViewModel: LugarViewModel, local: Localizacao?): Bitmap? {
     if (local == null) return null
-    val clima = lugarViewModel.clima(local)
-    if (clima == Clima.CARREGANDO) return null
-    return clima.bitmap
+    return climaDoPonto(lugarViewModel, local).bitmap
 }
 
 // Transforma milissegundos em "mm:ss". Se for negativo (já passou), mostra 00:00
@@ -191,7 +201,9 @@ fun TrajetoPage(
             destinoLocal?.let { local ->
                 LinhaClima(lugarViewModel, local)
                 // Faixa com os próximos dias. Lista vazia (carregando ou sem dados): não mostra nada
-                val previsoes = lugarViewModel.previsao(local)
+                val chave = chaveDoLocal(local)
+                val previsoes = lugarViewModel.previsao.collectAsStateWithLifecycle(emptyMap()).value[chave]
+                LaunchedEffect(chave) { lugarViewModel.carregarPrevisao(chave) }
                 if (!previsoes.isNullOrEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
