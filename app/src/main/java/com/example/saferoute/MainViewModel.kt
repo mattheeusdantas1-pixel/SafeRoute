@@ -48,8 +48,9 @@ class MainViewModel(
     init {
         db.setListener(this)
         // Se o app foi reaberto, o trajeto (que só vive na memória) já se perdeu.
-        // Então não pode sobrar lembrete nem notificação antiga
+        // Então não pode sobrar lembrete, aviso de check-in nem notificação antiga
         monitor.cancelar()
+        monitor.cancelarCheckin()
     }
 
     // ===== CONTA E CONTATOS =====
@@ -74,8 +75,9 @@ class MainViewModel(
 
     // Saiu da conta: limpa tudo que era da pessoa
     override fun onUserSignOut() {
-        // Sem conta não tem trajeto: para o lembrete e tira a notificação
+        // Sem conta não tem trajeto: para o lembrete e o aviso de check-in e tira as notificações
         monitor.cancelar()
+        monitor.cancelarCheckin()
         _contatos.clear()
         historico = emptyList()
     }
@@ -230,6 +232,9 @@ class MainViewModel(
     private fun agendarCheckin() {
         jobCheckin?.cancel()
         val previsao = trajetoAtual?.previsaoChegada ?: return
+        // Agenda também o aviso em background, para o "Chegou bem?" aparecer com o app minimizado.
+        // O agendarCheckin do monitor já apaga o aviso antigo, por isso não repete o cancelamento aqui
+        monitor.agendarCheckin(trajetoAtual?.destino ?: "", previsao - System.currentTimeMillis())
         jobCheckin = viewModelScope.launch {
             delay(previsao - System.currentTimeMillis())
             checkinPendente = true
@@ -258,6 +263,8 @@ class MainViewModel(
     fun encerrarTrajeto() {
         val trajeto = trajetoAtual ?: return
         jobCheckin?.cancel()
+        // Chegou: o aviso de check-in não faz mais sentido (nem o que já está na barra)
+        monitor.cancelarCheckin()
         checkinPendente = false
         val agora = System.currentTimeMillis()
         val minutos = (agora - trajeto.inicio) / MINUTO
@@ -280,6 +287,8 @@ class MainViewModel(
         // Em SOS o lembrete de "faça o check-in" não faz mais sentido
         monitor.cancelar()
         jobCheckin?.cancel()
+        // Em SOS ninguém precisa responder "Chegou bem?", então tira o aviso também
+        monitor.cancelarCheckin()
         checkinPendente = false
         // RN09: se tinha trajeto, ele vira ALERTA
         trajetoAtual = trajetoAtual?.copy(status = StatusTrajeto.ALERTA)

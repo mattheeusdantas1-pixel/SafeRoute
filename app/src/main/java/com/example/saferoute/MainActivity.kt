@@ -1,6 +1,7 @@
 package com.example.saferoute
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -30,6 +31,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.saferoute.api.WeatherService
 import com.example.saferoute.db.fb.FBDatabase
+import com.example.saferoute.monitor.CheckinWorker
 import com.example.saferoute.monitor.TrajetoMonitor
 import com.example.saferoute.ui.LugarViewModel
 import com.example.saferoute.ui.LugarViewModelFactory
@@ -136,6 +138,14 @@ class MainActivity : ComponentActivity() {
                     if (intent.getStringExtra("tela") == "trajeto") {
                         viewModel.pagina = Route.Trajeto
                     }
+                    // Botões da notificação "Chegou bem?": "acao" diz o que a pessoa escolheu.
+                    // Se não tem trajeto na memória (app foi fechado), as duas funções não fazem nada
+                    when (intent.getStringExtra("acao")) {
+                        "chegou" -> viewModel.encerrarTrajeto()
+                        "adiar" -> viewModel.adiarChegada()
+                    }
+                    // Tira a notificação do check-in da barra (o botão de ação não fecha sozinho)
+                    getSystemService(NotificationManager::class.java).cancel(CheckinWorker.ID_CHECKIN)
                 }
                 addOnNewIntentListener(ouvinte)
                 onDispose { removeOnNewIntentListener(ouvinte) }

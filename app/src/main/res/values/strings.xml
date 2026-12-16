@@ -103,6 +103,11 @@
     <string name="trajeto_checkin_titulo">Chegou bem?</string>
     <string name="trajeto_checkin_texto">O horário previsto passou. Se você não responder, o SOS será acionado.</string>
     <string name="trajeto_mais_15">Mais 15 min</string>
+    <!-- Notificação de check-in (aparece com o app minimizado) -->
+    <string name="checkin_aviso_texto_destino">O horário previsto para %1$s chegou. Confirme que está tudo certo.</string>
+    <string name="checkin_aviso_texto">O horário previsto chegou. Confirme que está tudo certo.</string>
+    <string name="checkin_canal_nome">Check-in</string>
+    <string name="checkin_canal_descricao">Pergunta se você chegou bem quando o horário previsto acaba</string>
     <string name="erro_trajeto_ja_ativo">Você já tem um trajeto em andamento</string>
     <string name="erro_horario_passado">Digite um tempo maior que zero</string>
     <string name="erro_limite_adiamentos">Você já adiou 3 vezes, não dá para adiar mais</string>
