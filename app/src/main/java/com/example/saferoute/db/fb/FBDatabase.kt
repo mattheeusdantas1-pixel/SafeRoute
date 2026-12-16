@@ -78,6 +78,14 @@ class FBDatabase {
         db.collection("users").document(uid).set(user)
     }
 
+    // Muda só o campo lembretesTrajeto, sem recriar o documento
+    fun atualizarLembretes(ativo: Boolean) {
+        val uid = auth.currentUser?.uid ?: throw RuntimeException("User not logged in!")
+        // update com mapa mexe só nas chaves que estão no mapa, o resto do documento fica igual
+        val changes = mapOf("lembretesTrajeto" to ativo)
+        db.collection("users").document(uid).update(changes)
+    }
+
     fun adicionarContato(contato: FBContato) {
         val uid = auth.currentUser?.uid ?: throw RuntimeException("User not logged in!")
         if (contato.id.isNullOrEmpty()) throw RuntimeException("Contato sem id!")

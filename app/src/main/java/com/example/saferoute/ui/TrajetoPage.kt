@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -296,10 +298,29 @@ fun TrajetoPage(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(
-                                    text = trajeto.destino ?: stringResource(R.string.trajeto_sem_destino),
-                                    style = MaterialTheme.typography.titleLarge
-                                )
+                                // Destino e sino na mesma linha. O sino só aparece com trajeto em andamento,
+                                // porque este bloco inteiro só existe quando há trajeto
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = trajeto.destino ?: stringResource(R.string.trajeto_sem_destino),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    // Sino cheio = lembretes ligados, só o contorno = desligados.
+                                    // Tocar nele liga/desliga, igual ao switch do Perfil
+                                    val lembretesLigados = viewModel.usuario.lembretesTrajeto
+                                    val iconeSino = if (lembretesLigados) Icons.Filled.Notifications
+                                                    else Icons.Outlined.Notifications
+                                    // Área de toque de 48dp, com o ícone de 32dp no meio (padding de 8dp)
+                                    Icon(
+                                        imageVector = iconeSino,
+                                        contentDescription = stringResource(R.string.trajeto_lembretes),
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clickable { viewModel.alterarLembretes(!lembretesLigados) }
+                                            .padding(8.dp)
+                                    )
+                                }
                                 Text(stringResource(R.string.trajeto_decorrido, formatarTempo(decorrido)))
                                 Text(stringResource(R.string.trajeto_distancia, "%.1f".format(Locale.forLanguageTag("pt-BR"), km)))
                                 trajeto.destinoLocal?.let { LinhaClima(lugarViewModel, it) }

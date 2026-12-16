@@ -168,6 +168,12 @@ fun PerfilPage(
                 marcado = usuario.gestoSacudirAtivo,
                 onMudar = { viewModel.alterarGestoSacudir(it) }
             )
+            // Lembretes de trajeto: fica salvo no Firebase, junto com os dados da pessoa
+            LinhaSwitch(
+                texto = stringResource(R.string.conta_lembretes_trajeto),
+                marcado = usuario.lembretesTrajeto,
+                onMudar = { viewModel.alterarLembretes(it) }
+            )
             LinhaSwitch(
                 texto = stringResource(R.string.conta_modo_escuro),
                 marcado = viewModel.modoEscuro,

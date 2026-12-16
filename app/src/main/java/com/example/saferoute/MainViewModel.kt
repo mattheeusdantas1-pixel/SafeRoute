@@ -121,6 +121,12 @@ class MainViewModel(private val db: FBDatabase) : ViewModel(), FBDatabase.Listen
         db.salvarUsuario(novo.toFBUser())
     }
 
+    // Lembretes de trajeto: liga/desliga e guarda no Firebase
+    fun alterarLembretes(ativo: Boolean) {
+        usuario = usuario.copy(lembretesTrajeto = ativo)
+        db.atualizarLembretes(ativo)
+    }
+
     fun alterarModoEscuro(ativo: Boolean) {
         modoEscuro = ativo
     }

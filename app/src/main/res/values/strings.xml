@@ -67,6 +67,7 @@
     <string name="conta_telefone_info">O telefone não pode ser alterado</string>
     <string name="conta_nome_salvo">Nome atualizado!</string>
     <string name="conta_gesto_sacudir">Sacudir o celular para pedir SOS</string>
+    <string name="conta_lembretes_trajeto">Lembretes de trajeto</string>
     <string name="conta_modo_escuro">Modo escuro</string>
     <string name="conta_botao_sair">Sair da conta</string>
     <string name="conta_saiu">Você saiu da conta</string>
@@ -90,6 +91,7 @@
 
     <!-- Trajeto -->
     <string name="trajeto_titulo">Meu trajeto</string>
+    <string name="trajeto_lembretes">Lembretes do trajeto</string>
     <string name="trajeto_campo_destino">Destino (opcional)</string>
     <string name="trajeto_campo_minutos">Chego em quantos minutos?</string>
     <string name="trajeto_iniciar">Iniciar trajeto</string>
