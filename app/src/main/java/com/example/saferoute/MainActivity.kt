@@ -1,9 +1,14 @@
 package com.example.saferoute
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
@@ -12,8 +17,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
+import androidx.core.util.Consumer
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -22,6 +30,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.saferoute.api.WeatherService
 import com.example.saferoute.db.fb.FBDatabase
+import com.example.saferoute.monitor.TrajetoMonitor
 import com.example.saferoute.ui.LugarViewModel
 import com.example.saferoute.ui.LugarViewModelFactory
 import com.example.saferoute.ui.nav.BottomNavBar
@@ -58,7 +67,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val viewModel: MainViewModel by viewModels { MainViewModelFactory(FBDatabase()) }
+        // applicationContext no monitor: ele vive dentro do ViewModel e não pode segurar a Activity
+        val viewModel: MainViewModel by viewModels {
+            MainViewModelFactory(FBDatabase(), TrajetoMonitor(applicationContext))
+        }
         // Mesmo padrão do MainViewModel: criado aqui e passado para baixo
         val lugarViewModel: LugarViewModel by viewModels {
             // applicationContext: não segura a tela na memória como a Activity seguraria
@@ -114,6 +126,35 @@ class MainActivity : ComponentActivity() {
                     Route.Historico, Route.Perfil, Route.Sos
                 ).firstOrNull { destino.hasRoute(it::class) }
                 if (rotaAtual != null) viewModel.pagina = rotaAtual
+            }
+
+            // Toque na notificação do trajeto: como a MainActivity é singleTop, o app não abre
+            // de novo, ele recebe o Intent aqui. Se vier "tela = trajeto", vai para a aba Trajeto.
+            // O DisposableEffect tira o ouvinte quando a tela sai, para não ficar ouvindo à toa.
+            DisposableEffect(Unit) {
+                val ouvinte = Consumer<Intent> { intent ->
+                    if (intent.getStringExtra("tela") == "trajeto") {
+                        viewModel.pagina = Route.Trajeto
+                    }
+                }
+                addOnNewIntentListener(ouvinte)
+                onDispose { removeOnNewIntentListener(ouvinte) }
+            }
+
+            // Android 13 ou mais: pede a permissão de notificação (sem ela o lembrete não aparece).
+            // O pedido fica dentro do LaunchedEffect para rodar uma vez só, não a cada redesenho
+            val pedirNotificacao = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission(),
+                onResult = {}
+            )
+            LaunchedEffect(Unit) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        this@MainActivity, Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    pedirNotificacao.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
 
             SafeRouteTheme {

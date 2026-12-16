@@ -20,6 +20,7 @@ import com.example.saferoute.model.Localizacao
 import com.example.saferoute.model.StatusTrajeto
 import com.example.saferoute.model.Trajeto
 import com.example.saferoute.model.Usuario
+import com.example.saferoute.monitor.TrajetoMonitor
 import com.example.saferoute.ui.nav.Route
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -38,10 +39,17 @@ const val METROS_POR_MINUTO = 80.0           // distância simulada (GPS de verd
 private const val ADIAMENTO_MS = 15 * MINUTO
 const val TEMPO_RESPOSTA_CHECKIN_MS = 5 * MINUTO
 
-// O ViewModel não fala com o Firebase direto: usa o FBDatabase e é avisado pelo Listener
-class MainViewModel(private val db: FBDatabase) : ViewModel(), FBDatabase.Listener {
+// O ViewModel não fala com o Firebase direto: usa o FBDatabase e é avisado pelo Listener.
+// O lembrete em background também não é com ele: quem liga e desliga é o TrajetoMonitor
+class MainViewModel(
+    private val db: FBDatabase,
+    private val monitor: TrajetoMonitor
+) : ViewModel(), FBDatabase.Listener {
     init {
         db.setListener(this)
+        // Se o app foi reaberto, o trajeto (que só vive na memória) já se perdeu.
+        // Então não pode sobrar lembrete nem notificação antiga
+        monitor.cancelar()
     }
 
     // ===== CONTA E CONTATOS =====
@@ -66,6 +74,8 @@ class MainViewModel(private val db: FBDatabase) : ViewModel(), FBDatabase.Listen
 
     // Saiu da conta: limpa tudo que era da pessoa
     override fun onUserSignOut() {
+        // Sem conta não tem trajeto: para o lembrete e tira a notificação
+        monitor.cancelar()
         _contatos.clear()
         historico = emptyList()
     }
@@ -125,6 +135,11 @@ class MainViewModel(private val db: FBDatabase) : ViewModel(), FBDatabase.Listen
     fun alterarLembretes(ativo: Boolean) {
         usuario = usuario.copy(lembretesTrajeto = ativo)
         db.atualizarLembretes(ativo)
+        // Se já tem trajeto em andamento, o lembrete liga ou desliga na hora
+        val t = trajetoAtual
+        if (t != null) {
+            if (ativo) monitor.iniciar(t.destino ?: "") else monitor.cancelar()
+        }
     }
 
     fun alterarModoEscuro(ativo: Boolean) {
@@ -205,6 +220,8 @@ class MainViewModel(private val db: FBDatabase) : ViewModel(), FBDatabase.Listen
                 destinoLocal = destinoLocal
             )
             agendarCheckin()
+            // Só avisa em background se a pessoa deixou os lembretes ligados
+            if (usuario.lembretesTrajeto) monitor.iniciar(destino.trim())
         }
         return erro
     }
@@ -252,12 +269,16 @@ class MainViewModel(private val db: FBDatabase) : ViewModel(), FBDatabase.Listen
         )
         db.salvarTrajeto(terminado.toFBTrajeto())
         trajetoAtual = null
+        // Chegou: não tem mais o que lembrar
+        monitor.cancelar()
     }
 
     // RF14, RN05, RN09: aciona o SOS. A contagem de 5 segundos fica na SosPage.
     fun acionarSos(): Int? {
         if (_contatos.isEmpty()) return R.string.erro_sos_sem_contatos   // RN05
         if (sosAtual != null) return null                                 // já está ativo
+        // Em SOS o lembrete de "faça o check-in" não faz mais sentido
+        monitor.cancelar()
         jobCheckin?.cancel()
         checkinPendente = false
         // RN09: se tinha trajeto, ele vira ALERTA
@@ -289,11 +310,17 @@ class MainViewModel(private val db: FBDatabase) : ViewModel(), FBDatabase.Listen
         sosAtual = null
         trajetoAtual = trajetoAtual?.copy(status = StatusTrajeto.EM_ANDAMENTO)
         agendarCheckin()
+        // O trajeto voltou ao normal: se os lembretes estão ligados, retoma
+        if (trajetoAtual != null && usuario.lembretesTrajeto) {
+            monitor.iniciar(trajetoAtual?.destino ?: "")
+        }
     }
 
     // RF17, RN08: encerrou o SOS. Vai para o histórico como ALERTA
     fun encerrarSos() {
         val sos = sosAtual ?: return
+        // O trajeto acaba junto com o SOS, então garante que não sobra lembrete
+        monitor.cancelar()
         jobSos?.cancel()
         jobSos = null
         val agora = System.currentTimeMillis()
@@ -317,11 +344,15 @@ class MainViewModel(private val db: FBDatabase) : ViewModel(), FBDatabase.Listen
     }
 }
 
-class MainViewModelFactory(private val db: FBDatabase) : ViewModelProvider.Factory {
+// A Factory existe porque o ViewModel precisa de dois parâmetros: o banco e o monitor
+class MainViewModelFactory(
+    private val db: FBDatabase,
+    private val monitor: TrajetoMonitor
+) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MainViewModel::class.java)) {
-            return MainViewModel(db) as T
+            return MainViewModel(db, monitor) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

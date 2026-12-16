@@ -88,6 +88,9 @@ dependencies {
     // Prática 09: imagens da rede
     implementation("io.coil-kt:coil-compose:2.7.0")
 
+    // Prática 10: trabalho em background (lembrete do trajeto) e notificação
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
