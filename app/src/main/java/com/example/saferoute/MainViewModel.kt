@@ -39,14 +39,6 @@ class MainViewModel(
     private val repository: Repository,
     private val monitor: TrajetoMonitor
 ) : ViewModel(), Repository.Listener {
-    init {
-        repository.setListener(this)
-        // Se o app foi reaberto, o trajeto (que só vive na memória) já se perdeu.
-        // Então não pode sobrar lembrete, aviso de check-in nem notificação antiga
-        monitor.cancelar()
-        monitor.cancelarCheckin()
-    }
-
     // ===== CONTA E CONTATOS =====
 
     // "private set": a tela pode ler, mas só o ViewModel pode mudar.
@@ -345,6 +337,15 @@ class MainViewModel(
         trajetoAtual = null
         sosAtual = null
         checkinPendente = false
+    }
+
+    // O init fica aqui no fim pra todas as propriedades já existirem quando o Repository começar a avisar
+    init {
+        repository.setListener(this)
+        // Se o app foi reaberto, o trajeto (que só vive na memória) já se perdeu.
+        // Então não pode sobrar lembrete, aviso de check-in nem notificação antiga
+        monitor.cancelar()
+        monitor.cancelarCheckin()
     }
 }
 
