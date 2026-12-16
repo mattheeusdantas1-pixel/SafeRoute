@@ -1,9 +1,6 @@
 package com.example.saferoute.repo
 
-import com.example.saferoute.db.fb.FBContato
 import com.example.saferoute.db.fb.FBDatabase
-import com.example.saferoute.db.fb.FBTrajeto
-import com.example.saferoute.db.fb.FBUser
 import com.example.saferoute.db.fb.toFBContato
 import com.example.saferoute.db.fb.toFBTrajeto
 import com.example.saferoute.db.fb.toFBUser
@@ -17,111 +14,68 @@ import com.example.saferoute.model.Trajeto
 import com.example.saferoute.model.Usuario
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 // Fica entre o MainViewModel e os dois bancos (Firebase e Room).
-// O caminho é: o ViewModel manda gravar no Firebase, o Firebase avisa o Repository,
-// o Repository grava no Room e o Flow do Room avisa o ViewModel.
+// O caminho é: o ViewModel manda gravar no Firebase, o flow do Firebase chega no Repository,
+// o Repository grava no Room e o flow do Room chega no ViewModel.
 // Assim o ViewModel não sabe de onde os dados vêm, só conversa com o Repository.
 class Repository(
     private val fbDB: FBDatabase,
     private val localDB: LocalDatabase
-) : FBDatabase.Listener {
+) {
+    private val ioScope = CoroutineScope(Dispatchers.IO)
 
-    // Avisos que o Repository manda para o ViewModel, já com os tipos do app (sem FB nem Local)
-    interface Listener {
-        fun onUserLoaded(user: Usuario)
-        fun onUserSignOut()
-        fun onContatoAdded(contato: Contato)
-        fun onContatoRemoved(contato: Contato)
-        fun onTrajetoAdded(trajeto: Trajeto)
-        fun onTrajetoUpdated(trajeto: Trajeto)
-    }
-
-    private var listener: Listener? = null
-
-    fun setListener(listener: Listener? = null) {
-        this.listener = listener
-    }
-
-    private var ioScope: CoroutineScope = CoroutineScope(Dispatchers.IO)
-
-    // Cópia da última lista que o Room mandou, para descobrir o que mudou na próxima.
-    // O Flow do Room entrega a lista inteira toda vez, e o ViewModel quer só as diferenças
+    // Última lista que veio do Firebase, para descobrir o que mudou na próxima
     private var contatoMap = emptyMap<String, Contato>()
     private var trajetoMap = emptyMap<String, Trajeto>()
 
-    init {
-        // Passa a ouvir o Firebase
-        fbDB.setListener(this)
+    // Contatos e trajetos vêm do Room, já nas classes da tela
+    val contatos = localDB.getContatos().map { lista -> lista.map { it.toContato() } }
+    val trajetos = localDB.getTrajetos().map { lista -> lista.map { it.toTrajeto() } }
 
-        // Contatos: compara a lista nova do Room com a anterior
+    // O usuário não tem tabela no Room, continua vindo direto do Firebase
+    val usuario = fbDB.usuario.map { it.toUsuario() }
+
+    init {
+        // Contatos: o Firebase mudou, então põe os novos no Room e tira os removidos
         ioScope.launch {
-            localDB.getContatos().collect { localList ->
-                val lista = localList.map { it.toContato() }
+            fbDB.contatos.collect { fbLista ->
+                val lista = fbLista.map { it.toContato() }
                 val ids = lista.map { it.id }
-                // Estava na lista antiga e não está mais na nova = foi removido
                 val removidos = contatoMap.filter { it.key !in ids }.values
-                // Está na nova e não estava na antiga = é novo
                 val novos = lista.filter { it.id !in contatoMap.keys }
 
-                novos.forEach { listener?.onContatoAdded(it) }
-                removidos.forEach { listener?.onContatoRemoved(it) }
+                novos.forEach { localDB.inserirContato(it.toLocalContato()) }
+                removidos.forEach { localDB.removerContato(it.toLocalContato()) }
 
                 contatoMap = lista.associateBy { it.id }
             }
         }
 
-        // Trajetos: só avisa os novos e os que de fato mudaram
+        // Trajetos: só grava os novos e os que mudaram (não apaga trajeto)
         ioScope.launch {
-            localDB.getTrajetos().collect { localList ->
-                val lista = localList.map { it.toTrajeto() }
-                val novos = lista.filter { it.id !in trajetoMap.keys }
-                // O "it != trajetoMap[it.id]" evita avisar trajeto que continua igual
-                val alterados = lista.filter { it.id in trajetoMap.keys && it != trajetoMap[it.id] }
+            fbDB.trajetos.collect { fbLista ->
+                val lista = fbLista.map { it.toTrajeto() }
+                val mudaram = lista.filter { it != trajetoMap[it.id] }
 
-                novos.forEach { listener?.onTrajetoAdded(it) }
-                alterados.forEach { listener?.onTrajetoUpdated(it) }
+                mudaram.forEach { localDB.salvarTrajeto(it.toLocalTrajeto()) }
 
                 trajetoMap = lista.associateBy { it.id }
             }
         }
     }
 
-    // ===== O que o ViewModel pede (vai para o Firebase, que depois avisa o Repository) =====
+    // ===== O que o ViewModel pede (vai para o Firebase, numa corrotina de IO) =====
 
-    fun salvarUsuario(usuario: Usuario) = fbDB.salvarUsuario(usuario.toFBUser())
+    fun salvarUsuario(usuario: Usuario) = ioScope.launch { fbDB.salvarUsuario(usuario.toFBUser()) }
 
-    fun atualizarLembretes(ativo: Boolean) = fbDB.atualizarLembretes(ativo)
+    fun atualizarLembretes(ativo: Boolean) = ioScope.launch { fbDB.atualizarLembretes(ativo) }
 
-    fun adicionarContato(contato: Contato) = fbDB.adicionarContato(contato.toFBContato())
+    fun adicionarContato(contato: Contato) = ioScope.launch { fbDB.adicionarContato(contato.toFBContato()) }
 
-    fun removerContato(contato: Contato) = fbDB.removerContato(contato.toFBContato())
+    fun removerContato(contato: Contato) = ioScope.launch { fbDB.removerContato(contato.toFBContato()) }
 
-    fun salvarTrajeto(trajeto: Trajeto) = fbDB.salvarTrajeto(trajeto.toFBTrajeto())
-
-    // ===== Avisos que vêm do Firebase =====
-
-    // O usuário não tem tabela no Room, então passa direto para o ViewModel
-    override fun onUserLoaded(user: FBUser) = listener?.onUserLoaded(user.toUsuario()) ?: Unit
-
-    override fun onUserSignOut() = listener?.onUserSignOut() ?: Unit
-
-    // Contatos e trajetos vão para o Room. Quem avisa o ViewModel é o Flow lá em cima (init),
-    // então a tela só muda depois que o dado já está salvo no celular
-    override fun onContatoAdded(contato: FBContato) {
-        localDB.inserirContato(contato.toContato().toLocalContato())
-    }
-
-    override fun onContatoRemoved(contato: FBContato) {
-        localDB.removerContato(contato.toContato().toLocalContato())
-    }
-
-    override fun onTrajetoAdded(trajeto: FBTrajeto) {
-        localDB.salvarTrajeto(trajeto.toTrajeto().toLocalTrajeto())
-    }
-
-    override fun onTrajetoUpdated(trajeto: FBTrajeto) {
-        localDB.salvarTrajeto(trajeto.toTrajeto().toLocalTrajeto())
-    }
+    fun salvarTrajeto(trajeto: Trajeto) = ioScope.launch { fbDB.salvarTrajeto(trajeto.toFBTrajeto()) }
 }

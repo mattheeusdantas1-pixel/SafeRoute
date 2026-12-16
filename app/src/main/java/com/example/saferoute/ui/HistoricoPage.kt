@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.saferoute.MainViewModel
 import com.example.saferoute.R
 import com.example.saferoute.model.StatusTrajeto
@@ -107,7 +108,7 @@ fun HistoricoPage(
     modifier: Modifier = Modifier,
     viewModel: MainViewModel
 ) {
-    val itens = viewModel.historico
+    val itens = viewModel.trajetos.collectAsStateWithLifecycle().value
 
     if (itens.isEmpty()) {
         Box(

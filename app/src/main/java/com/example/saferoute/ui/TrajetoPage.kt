@@ -120,6 +120,7 @@ fun TrajetoPage(
     onSosClick: () -> Unit
 ) {
     val trajeto = viewModel.trajetoAtual
+    val usuario = viewModel.usuario.collectAsStateWithLifecycle().value
 
     var destino by rememberSaveable { mutableStateOf("") }
     // Onde o destino fica no mapa. Só em memória: se a tela for recriada, o app procura de novo ao iniciar
@@ -320,7 +321,7 @@ fun TrajetoPage(
                                     )
                                     // Sino cheio = lembretes ligados, só o contorno = desligados.
                                     // Tocar nele liga/desliga, igual ao switch do Perfil
-                                    val lembretesLigados = viewModel.usuario.lembretesTrajeto
+                                    val lembretesLigados = usuario?.lembretesTrajeto == true
                                     val iconeSino = if (lembretesLigados) Icons.Filled.Notifications
                                                     else Icons.Outlined.Notifications
                                     // Área de toque de 48dp, com o ícone de 32dp no meio (padding de 8dp)

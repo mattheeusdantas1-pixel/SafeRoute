@@ -51,6 +51,10 @@ class MainActivity : ComponentActivity() {
     // Se a sessão acabar (Sair), volta para o Login e apaga as telas abertas
     private val ouvinteSessao = FirebaseAuth.AuthStateListener { auth ->
         if (auth.currentUser == null) {
+            // A sessão pode cair sem passar pelo botão Sair, então para os avisos aqui também
+            val monitor = TrajetoMonitor(applicationContext)
+            monitor.cancelar()
+            monitor.cancelarCheckin()
             startActivity(
                 Intent(this, LoginActivity::class.java)
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -83,22 +87,6 @@ class MainActivity : ComponentActivity() {
         val lugarViewModel: LugarViewModel by viewModels {
             // applicationContext: não segura a tela na memória como a Activity seguraria
             LugarViewModelFactory(WeatherService(applicationContext))
-        }
-
-        // Só na primeira abertura. Se a tela girar, o ViewModel já tem os dados
-        // (e o nome pode ter sido editado no Perfil, não dá para sobrescrever).
-        if (savedInstanceState == null) {
-            val usuarioLogado = Firebase.auth.currentUser
-            if (usuarioLogado != null) {
-                // Conta sem nome no perfil: mantém o nome que o ViewModel já tem
-                val nome = usuarioLogado.displayName?.takeIf { it.isNotBlank() }
-                    ?: viewModel.usuario.nome
-                viewModel.definirUsuario(
-                    nome = nome,
-                    telefone = "",   // o telefone só vem do banco na Prática 6
-                    email = usuarioLogado.email ?: ""
-                )
-            }
         }
 
         setContent {

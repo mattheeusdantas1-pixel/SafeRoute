@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.saferoute.MAX_CONTATOS
 import com.example.saferoute.MainViewModel
 import com.example.saferoute.R
@@ -92,7 +93,8 @@ fun ContatosPage(
     modifier: Modifier = Modifier,
     viewModel: MainViewModel
 ) {
-    val contatos = viewModel.contatos
+    // Coleta o flow: quando a lista muda no Room, a tela redesenha
+    val contatos = viewModel.contatos.collectAsStateWithLifecycle().value
     val activity = LocalActivity.current as Activity
     val cheio = contatos.size >= MAX_CONTATOS
 

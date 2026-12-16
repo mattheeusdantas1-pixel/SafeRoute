@@ -33,10 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.saferoute.MainViewModel
 import com.example.saferoute.R
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 
 // Uma linha com o texto à esquerda e o switch à direita.
 // A linha tem 56dp de altura (mais que os 48dp mínimos) para ficar fácil de acertar com o dedo.
@@ -73,14 +72,16 @@ fun PerfilPage(
     modifier: Modifier = Modifier,
     viewModel: MainViewModel
 ) {
-    val usuario = viewModel.usuario
+    // null enquanto os dados não chegam do Firebase
+    val usuario = viewModel.usuario.collectAsStateWithLifecycle().value
     val activity = LocalActivity.current as Activity
+    val nomeSalvo = usuario?.nome ?: ""
 
     // Cópia local do nome: a pessoa digita à vontade e só vai para o ViewModel no Salvar
-    var nome by rememberSaveable(usuario.nome) { mutableStateOf(usuario.nome) }
+    var nome by rememberSaveable(nomeSalvo) { mutableStateOf(nomeSalvo) }
     var erro by rememberSaveable { mutableStateOf<Int?>(null) }
-    // Só faz sentido salvar se o nome mudou
-    val nomeMudou = nome != usuario.nome
+    // Só faz sentido salvar se o nome mudou (e se os dados já chegaram)
+    val nomeMudou = usuario != null && nome != nomeSalvo
 
     // SpaceBetween empurra o Sair para baixo, na zona do polegar.
     // A rolagem é para telas baixas, onde o Sair ficaria fora da tela.
@@ -124,7 +125,7 @@ fun PerfilPage(
 
             // E-mail da conta: só leitura, no mesmo padrão do telefone logo abaixo
             OutlinedTextField(
-                value = usuario.email,
+                value = usuario?.email ?: "",
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(R.string.conta_campo_email)) },
@@ -145,7 +146,7 @@ fun PerfilPage(
             // O telefone é a "identidade" da conta, por isso não muda (RF04).
             // O cadeado avisa isso sem depender de cor: o texto embaixo explica o motivo
             OutlinedTextField(
-                value = formatarTelefone(usuario.telefone),
+                value = formatarTelefone(usuario?.telefone ?: ""),
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(R.string.campo_telefone)) },
@@ -165,13 +166,13 @@ fun PerfilPage(
             // Os switches leem o valor do ViewModel e avisam o ViewModel quando mudam
             LinhaSwitch(
                 texto = stringResource(R.string.conta_gesto_sacudir),
-                marcado = usuario.gestoSacudirAtivo,
+                marcado = usuario?.gestoSacudirAtivo ?: true,
                 onMudar = { viewModel.alterarGestoSacudir(it) }
             )
             // Lembretes de trajeto: fica salvo no Firebase, junto com os dados da pessoa
             LinhaSwitch(
                 texto = stringResource(R.string.conta_lembretes_trajeto),
-                marcado = usuario.lembretesTrajeto,
+                marcado = usuario?.lembretesTrajeto == true,
                 onMudar = { viewModel.alterarLembretes(it) }
             )
             LinhaSwitch(
@@ -184,8 +185,8 @@ fun PerfilPage(
         BotaoContorno(
             onClick = {
                 Toast.makeText(activity, R.string.conta_saiu, Toast.LENGTH_SHORT).show()
-                // Só encerra a sessão: quem leva para o Login é o ouvinte da MainActivity
-                Firebase.auth.signOut()
+                // O ViewModel cancela os avisos e encerra a sessão
+                viewModel.sair()
             },
             modifier = Modifier.padding(top = 16.dp).fillMaxWidth().height(56.dp)
         ) {

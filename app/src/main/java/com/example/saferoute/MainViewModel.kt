@@ -3,7 +3,6 @@ package com.example.saferoute
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,12 +11,16 @@ import com.example.saferoute.model.Contato
 import com.example.saferoute.model.Localizacao
 import com.example.saferoute.model.StatusTrajeto
 import com.example.saferoute.model.Trajeto
-import com.example.saferoute.model.Usuario
 import com.example.saferoute.monitor.TrajetoMonitor
 import com.example.saferoute.repo.Repository
 import com.example.saferoute.ui.nav.Route
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private const val MINUTO = 60_000L
@@ -33,96 +36,51 @@ const val METROS_POR_MINUTO = 80.0           // distância simulada (GPS de verd
 private const val ADIAMENTO_MS = 15 * MINUTO
 const val TEMPO_RESPOSTA_CHECKIN_MS = 5 * MINUTO
 
-// O ViewModel não fala com o Firebase nem com o Room direto: usa o Repository e é avisado pelo Listener.
+// O ViewModel não fala com o Firebase nem com o Room direto: usa o Repository e lê os flows dele.
 // O lembrete em background também não é com ele: quem liga e desliga é o TrajetoMonitor
 class MainViewModel(
     private val repository: Repository,
     private val monitor: TrajetoMonitor
-) : ViewModel(), Repository.Listener {
-    // ===== CONTA E CONTATOS =====
+) : ViewModel() {
+    // ===== CONTA, CONTATOS E HISTÓRICO =====
 
-    // "private set": a tela pode ler, mas só o ViewModel pode mudar.
-    // Como é mutableStateOf, toda tela que lê o valor se redesenha quando ele muda.
-    // Usuária de exemplo; o login troca pelos dados digitados (definirUsuario)
-    var usuario by mutableStateOf(Usuario(nome = "Ana", telefone = "81999990000"))
-        private set
+    // stateIn transforma o flow num StateFlow, que sempre guarda o último valor.
+    // null = os dados da pessoa ainda não chegaram.
+    // Eagerly: começa a ouvir já, porque o ViewModel usa o .value (no SOS, por exemplo)
+    // mesmo que nenhuma tela esteja coletando
+    val usuario = repository.usuario.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val contatos = repository.contatos.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    // Mesmo esquema das cidades da Prática 03: a lista de verdade é privada
-    // e a tela só recebe uma cópia, então ninguém mexe nela por fora do ViewModel
-    private val _contatos = mutableStateListOf<Contato>()
-    val contatos
-        get() = _contatos.toList()
-
-    // ===== OUVINTE DO REPOSITORY (Repository.Listener) =====
-    // Os dados já chegam nos tipos do app (Usuario, Contato, Trajeto), sem conversão
-
-    override fun onUserLoaded(user: Usuario) {
-        usuario = user
-    }
-
-    // Saiu da conta: limpa tudo que era da pessoa
-    override fun onUserSignOut() {
-        // Sem conta não tem trajeto: para o lembrete e o aviso de check-in e tira as notificações
-        monitor.cancelar()
-        monitor.cancelarCheckin()
-        _contatos.clear()
-        historico = emptyList()
-    }
-
-    // O none evita contato repetido (o mesmo id não entra duas vezes na lista)
-    override fun onContatoAdded(contato: Contato) {
-        if (_contatos.none { it.id == contato.id }) _contatos.add(contato)
-    }
-
-    override fun onContatoRemoved(contato: Contato) {
-        _contatos.removeAll { it.id == contato.id }
-    }
-
-    override fun onTrajetoAdded(trajeto: Trajeto) {
-        guardarNoHistorico(trajeto)
-    }
-
-    override fun onTrajetoUpdated(trajeto: Trajeto) {
-        guardarNoHistorico(trajeto)
-    }
-
-    // Se o id já existe, troca; senão entra. O mais recente fica no topo.
-    private fun guardarNoHistorico(novo: Trajeto) {
-        val lista = historico.filter { it.id != novo.id } + novo
-        historico = lista.sortedByDescending { it.fim ?: it.inicio }
-    }
+    // Lazily: só começa quando o Histórico pede. O mais recente fica no topo
+    val trajetos = repository.trajetos
+        .map { lista -> lista.sortedByDescending { it.fim ?: it.inicio } }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     // Modo escuro escolhido no Perfil. Por enquanto só guarda a escolha;
     // o tema ainda não usa esse valor
     var modoEscuro by mutableStateOf(false)
         private set
 
-    // Chamado pela MainActivity com os dados que vieram do login
-    fun definirUsuario(nome: String, telefone: String, email: String) {
-        usuario = usuario.copy(nome = nome, telefone = telefone, email = email)
-    }
-
-    // RF03: editar o nome no Perfil. Devolve null se salvou; se não, o id do erro
+    // RF03: editar o nome no Perfil. Devolve null se salvou; se não, o id do erro.
+    // Não muda nada na mão: grava no Firebase e o flow do usuário traz o valor novo
     fun alterarNome(nome: String): Int? {
         val erro = if (nome.isBlank()) R.string.erro_nome_vazio else null
         if (erro == null) {
-            val novo = usuario.copy(nome = nome.trim())
-            usuario = novo
-            repository.salvarUsuario(novo)
+            // Sem os dados carregados não grava, senão apagaria o que está no banco
+            val atual = usuario.value ?: return null
+            repository.salvarUsuario(atual.copy(nome = nome.trim()))
         }
         return erro
     }
 
     // RF19: liga/desliga o gesto de sacudir o celular para pedir SOS
     fun alterarGestoSacudir(ativo: Boolean) {
-        val novo = usuario.copy(gestoSacudirAtivo = ativo)
-        usuario = novo
-        repository.salvarUsuario(novo)
+        val atual = usuario.value ?: return
+        repository.salvarUsuario(atual.copy(gestoSacudirAtivo = ativo))
     }
 
     // Lembretes de trajeto: liga/desliga e guarda no Firebase
     fun alterarLembretes(ativo: Boolean) {
-        usuario = usuario.copy(lembretesTrajeto = ativo)
         repository.atualizarLembretes(ativo)
         // Se já tem trajeto em andamento, o lembrete liga ou desliga na hora
         val t = trajetoAtual
@@ -135,18 +93,28 @@ class MainViewModel(
         modoEscuro = ativo
     }
 
+    // Sair da conta: primeiro para o check-in, o lembrete e as notificações, depois encerra a sessão.
+    // Quem leva para o Login é o ouvinte da MainActivity
+    fun sair() {
+        jobCheckin?.cancel()
+        monitor.cancelar()
+        monitor.cancelarCheckin()
+        Firebase.auth.signOut()
+    }
+
     // Devolve null se adicionou; se não, o id da mensagem de erro (R.string...)
     fun adicionarContato(nome: String, telefone: String, parentesco: String, email: String): Int? {
+        val atuais = contatos.value
         val erro = when {
-            _contatos.size >= MAX_CONTATOS -> R.string.erro_limite_contatos   // RN01
+            atuais.size >= MAX_CONTATOS -> R.string.erro_limite_contatos   // RN01
             nome.isBlank() -> R.string.erro_nome_contato_vazio
             validarTelefone(telefone) != null -> R.string.erro_telefone      // RN02
             // RN03: o mesmo telefone duas vezes mandaria o alerta repetido
-            _contatos.any { it.telefone == telefone } -> R.string.erro_telefone_repetido
+            atuais.any { it.telefone == telefone } -> R.string.erro_telefone_repetido
             else -> null
         }
         if (erro == null) {
-            // Só manda para o banco: a lista muda quando o listener avisar
+            // Só manda para o banco: a lista muda quando o flow trouxer o contato novo
             val contato = Contato(
                 nome = nome.trim(),
                 telefone = telefone,
@@ -175,9 +143,6 @@ class MainViewModel(
 
     // null = nenhum SOS ativo agora
     var sosAtual by mutableStateOf<AlertaSos?>(null)
-        private set
-
-    var historico by mutableStateOf<List<Trajeto>>(emptyList())
         private set
 
     // Página que deve estar aberta. A MainActivity observa e navega.
@@ -210,7 +175,7 @@ class MainViewModel(
             )
             agendarCheckin()
             // Só avisa em background se a pessoa deixou os lembretes ligados
-            if (usuario.lembretesTrajeto) monitor.iniciar(destino.trim())
+            if (usuario.value?.lembretesTrajeto == true) monitor.iniciar(destino.trim())
         }
         return erro
     }
@@ -269,7 +234,7 @@ class MainViewModel(
 
     // RF14, RN05, RN09: aciona o SOS. A contagem de 5 segundos fica na SosPage.
     fun acionarSos(): Int? {
-        if (_contatos.isEmpty()) return R.string.erro_sos_sem_contatos   // RN05
+        if (contatos.value.isEmpty()) return R.string.erro_sos_sem_contatos   // RN05
         if (sosAtual != null) return null                                 // já está ativo
         // Em SOS o lembrete de "faça o check-in" não faz mais sentido
         monitor.cancelar()
@@ -307,7 +272,7 @@ class MainViewModel(
         trajetoAtual = trajetoAtual?.copy(status = StatusTrajeto.EM_ANDAMENTO)
         agendarCheckin()
         // O trajeto voltou ao normal: se os lembretes estão ligados, retoma
-        if (trajetoAtual != null && usuario.lembretesTrajeto) {
+        if (trajetoAtual != null && usuario.value?.lembretesTrajeto == true) {
             monitor.iniciar(trajetoAtual?.destino ?: "")
         }
     }
@@ -339,9 +304,8 @@ class MainViewModel(
         checkinPendente = false
     }
 
-    // O init fica aqui no fim pra todas as propriedades já existirem quando o Repository começar a avisar
+    // O init fica aqui no fim pra todas as propriedades já existirem quando ele rodar
     init {
-        repository.setListener(this)
         // Se o app foi reaberto, o trajeto (que só vive na memória) já se perdeu.
         // Então não pode sobrar lembrete, aviso de check-in nem notificação antiga
         monitor.cancelar()

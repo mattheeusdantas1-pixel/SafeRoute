@@ -58,6 +58,8 @@ fun InicioPage(
     onSosClick: () -> Unit
 ) {
     val activity = LocalActivity.current as Activity
+    val usuario = viewModel.usuario.collectAsStateWithLifecycle().value
+    val contatos = viewModel.contatos.collectAsStateWithLifecycle().value
 
     // BoxWithConstraints informa a altura disponível: o SOS encolhe em tela baixa,
     // porque ele nunca pode ficar cortado ou escondido atrás de uma rolagem
@@ -76,13 +78,13 @@ fun InicioPage(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.ola_usuario, viewModel.usuario.nome),
+                    text = stringResource(R.string.ola_usuario, usuario?.nome ?: ""),
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 CardResumo(
-                    totalContatos = viewModel.contatos.size,
+                    totalContatos = contatos.size,
                     trajetoAtivo = viewModel.trajetoAtual != null
                 )
 

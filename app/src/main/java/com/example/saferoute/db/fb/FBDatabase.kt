@@ -1,76 +1,53 @@
 package com.example.saferoute.db.fb
 
+import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
-import com.google.firebase.firestore.DocumentChange
-import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 
 class FBDatabase {
-    interface Listener {
-        fun onUserLoaded(user: FBUser)
-        fun onUserSignOut()
-        fun onContatoAdded(contato: FBContato)
-        fun onContatoRemoved(contato: FBContato)
-        fun onTrajetoAdded(trajeto: FBTrajeto)
-        fun onTrajetoUpdated(trajeto: FBTrajeto)
-    }
-
     private val auth = Firebase.auth
     private val db = Firebase.firestore
-    private var userReg: ListenerRegistration? = null
-    private var contatosReg: ListenerRegistration? = null
-    private var trajetosReg: ListenerRegistration? = null
-    private var listener: Listener? = null
 
-    init {
-        auth.addAuthStateListener { auth ->
-            // Troca de sessão: para de ouvir o banco da pessoa anterior
-            userReg?.remove()
-            contatosReg?.remove()
-            trajetosReg?.remove()
-            if (auth.currentUser == null) {
-                listener?.onUserSignOut()
-                return@addAuthStateListener
-            }
-            val refUsuario = db.collection("users").document(auth.currentUser!!.uid)
+    // Os flows avisam toda vez que o dado muda no Firestore. Sem login, não entregam nada.
+    // O catch é porque ao sair da conta o Firestore pode dar erro de permissão e fechar o app
 
-            // Ouve o documento (e não um get único), porque no cadastro ele pode ser gravado
-            // um instante depois de a sessão abrir
-            userReg = refUsuario.addSnapshotListener { snapshot, ex ->
-                if (ex != null) return@addSnapshotListener
-                snapshot?.toObject(FBUser::class.java)?.let { listener?.onUserLoaded(it) }
-            }
-            contatosReg = refUsuario.collection("contatos")
-                .addSnapshotListener { snapshots, ex ->
-                    if (ex != null) return@addSnapshotListener
-                    snapshots?.documentChanges?.forEach { change ->
-                        val fb = change.document.toObject(FBContato::class.java)
-                        when (change.type) {
-                            DocumentChange.Type.ADDED -> listener?.onContatoAdded(fb)
-                            DocumentChange.Type.REMOVED -> listener?.onContatoRemoved(fb)
-                            else -> {}
-                        }
-                    }
-                }
-            trajetosReg = refUsuario.collection("trajetos")
-                .addSnapshotListener { snapshots, ex ->
-                    if (ex != null) return@addSnapshotListener
-                    snapshots?.documentChanges?.forEach { change ->
-                        val fb = change.document.toObject(FBTrajeto::class.java)
-                        when (change.type) {
-                            DocumentChange.Type.ADDED -> listener?.onTrajetoAdded(fb)
-                            DocumentChange.Type.MODIFIED -> listener?.onTrajetoUpdated(fb)
-                            else -> {}
-                        }
-                    }
-                }
+    // mapNotNull: se o documento ainda não existe (cadastro gravando), só espera
+    val usuario: Flow<FBUser>
+        get() {
+            if (auth.currentUser == null) return emptyFlow()
+            return db.collection("users").document(auth.currentUser!!.uid)
+                .snapshots()
+                .mapNotNull { it.toObject(FBUser::class.java) }
+                .catch { Log.w("SafeRoute WARNING", "" + it.message) }
         }
-    }
 
-    fun setListener(listener: Listener? = null) {
-        this.listener = listener
-    }
+    // O id de cada contato vem gravado dentro do próprio documento
+    val contatos: Flow<List<FBContato>>
+        get() {
+            if (auth.currentUser == null) return emptyFlow()
+            return db.collection("users").document(auth.currentUser!!.uid)
+                .collection("contatos")
+                .snapshots()
+                .map { snapshot -> snapshot.toObjects(FBContato::class.java) }
+                .catch { Log.w("SafeRoute WARNING", "" + it.message) }
+        }
+
+    val trajetos: Flow<List<FBTrajeto>>
+        get() {
+            if (auth.currentUser == null) return emptyFlow()
+            return db.collection("users").document(auth.currentUser!!.uid)
+                .collection("trajetos")
+                .snapshots()
+                .map { snapshot -> snapshot.toObjects(FBTrajeto::class.java) }
+                .catch { Log.w("SafeRoute WARNING", "" + it.message) }
+        }
 
     // Grava (ou substitui) o documento da pessoa: nome, e-mail, telefone e gesto de sacudir
     fun salvarUsuario(user: FBUser) {
@@ -109,7 +86,7 @@ class FBDatabase {
     }
 
     companion object {
-        // Usado no cadastro, antes de existir um ViewModel. Não cria ouvintes.
+        // Usado no cadastro, antes de existir um ViewModel
         fun registrarUsuario(user: FBUser) {
             val uid = Firebase.auth.currentUser?.uid ?: throw RuntimeException("User not logged in!")
             Firebase.firestore.collection("users").document(uid).set(user)
