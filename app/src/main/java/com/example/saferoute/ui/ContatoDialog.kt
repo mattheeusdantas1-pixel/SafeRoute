@@ -91,7 +91,7 @@ fun ContatoDialog(
                 DataField(
                     label = stringResource(R.string.campo_email),
                     value = email,
-                    onValueChange = { email = it },
+                    onValueChange = { email = it; erro = null },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardType = KeyboardType.Email
                 )

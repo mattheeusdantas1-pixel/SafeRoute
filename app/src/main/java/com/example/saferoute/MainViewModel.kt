@@ -35,6 +35,12 @@ const val INTERVALO_SOS_MS = 60_000L         // RN07: reenvio a cada 1 minuto
 const val MAX_ADIAMENTOS = 3                 // RN13: no máximo 3 vezes "Mais 15 min"
 const val METROS_POR_MINUTO = 80.0           // distância simulada (GPS de verdade fica para a 3ª etapa)
 private const val ADIAMENTO_MS = 15 * MINUTO
+private const val DURACAO_MINIMA_MIN = 5        // RN12: trajeto de no mínimo 5 minutos
+private const val DURACAO_MAXIMA_MIN = 180      // RN12: e no máximo 3 horas
+
+// Quantos minutos faltam da hora atual até a previsão, arredondado
+private fun duracaoMinutos(previsao: Long, agora: Long): Long =
+    Math.round((previsao - agora) / MINUTO.toDouble())
 const val TEMPO_RESPOSTA_CHECKIN_MS = 5 * MINUTO
 
 // O ViewModel não fala com o Firebase nem com o Room direto: usa o Repository e lê os flows dele.
@@ -112,6 +118,11 @@ class MainViewModel(
             atuais.size >= MAX_CONTATOS -> R.string.erro_limite_contatos   // RN01
             nome.isBlank() -> R.string.erro_nome_contato_vazio
             validarTelefone(telefone) != null -> R.string.erro_telefone      // RN02
+            // E-mail é opcional: vazio passa, mas se foi digitado tem que ser válido
+            email.isNotBlank() && validarEmail(email) != null -> R.string.erro_email
+            // Não faz sentido avisar a si mesma: compara só os dígitos dos dois telefones
+            telefone.filter { it.isDigit() } == usuario.value?.telefone?.filter { it.isDigit() } ->
+                R.string.erro_telefone_proprio
             // RN03: o mesmo telefone duas vezes mandaria o alerta repetido
             atuais.any { it.telefone == telefone } -> R.string.erro_telefone_repetido
             else -> null
@@ -166,7 +177,10 @@ class MainViewModel(
         val agora = System.currentTimeMillis()
         val erro = when {
             trajetoAtual != null -> R.string.erro_trajeto_ja_ativo
-            previsaoChegada <= agora -> R.string.erro_horario_passado
+            // RN12: de 5 minutos a 3 horas. Arredonda pra minuto inteiro, porque a tela calcula
+            // a previsão um pouquinho antes (a busca do destino pode demorar alguns segundos)
+            duracaoMinutos(previsaoChegada, agora) < DURACAO_MINIMA_MIN -> R.string.erro_duracao_curta
+            duracaoMinutos(previsaoChegada, agora) > DURACAO_MAXIMA_MIN -> R.string.erro_duracao_longa
             else -> null
         }
         if (erro == null) {

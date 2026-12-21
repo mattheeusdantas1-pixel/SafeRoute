@@ -60,6 +60,7 @@
     <string name="erro_limite_contatos">Limite de 5 contatos atingido</string>
     <string name="erro_nome_contato_vazio">Digite o nome do contato</string>
     <string name="erro_telefone_repetido">Esse telefone já está na sua lista</string>
+    <string name="erro_telefone_proprio">Esse é o seu próprio telefone. Escolha outra pessoa</string>
 
 
     <!-- Perfil (conta) -->
@@ -109,7 +110,8 @@
     <string name="checkin_canal_nome">Check-in</string>
     <string name="checkin_canal_descricao">Pergunta se você chegou bem quando o horário previsto acaba</string>
     <string name="erro_trajeto_ja_ativo">Você já tem um trajeto em andamento</string>
-    <string name="erro_horario_passado">Digite um tempo maior que zero</string>
+    <string name="erro_duracao_curta">A duração deve ser de pelo menos 5 minutos</string>
+    <string name="erro_duracao_longa">A duração deve ser de no máximo 3 horas</string>
     <string name="erro_limite_adiamentos">Você já adiou 3 vezes, não dá para adiar mais</string>
 
     <!-- SOS -->
@@ -119,6 +121,7 @@
     <string name="sos_ativo">SOS ativo</string>
     <string name="sos_envios">Mensagens enviadas: %1$d</string>
     <string name="sos_mensagem">Mensagem: SOS! Preciso de ajuda. Minha localização: %1$s</string>
+    <string name="sos_mensagem_nome">Mensagem: %1$s precisa de ajuda. Localização: %2$s</string>
     <string name="sos_ligar_190">Ligar 190 (Polícia)</string>
     <string name="sos_ligar_192">Ligar 192 (SAMU)</string>
     <string name="sos_encerrar">Encerrar SOS</string>

@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.saferoute.CONTAGEM_SOS_SEGUNDOS
 import com.example.saferoute.MainViewModel
 import com.example.saferoute.R
@@ -56,6 +57,8 @@ fun SosPage(
 ) {
     val context = LocalContext.current
     val sos = viewModel.sosAtual
+    // O nome vai no começo da mensagem. Se os dados ainda não chegaram, a mensagem sai sem nome
+    val nome = viewModel.usuario.collectAsStateWithLifecycle().value?.nome?.trim().orEmpty()
 
     var segundos by rememberSaveable { mutableStateOf(CONTAGEM_SOS_SEGUNDOS) }
     var confirmando by rememberSaveable { mutableStateOf(false) }
@@ -176,7 +179,11 @@ fun SosPage(
                             val onde = sos.ultimaLocalizacao?.linkMapa()
                                 ?: stringResource(R.string.sos_localizacao_indisponivel)
                             Text(
-                                text = stringResource(R.string.sos_mensagem, onde),
+                                text = if (nome.isNotEmpty()) {
+                                    stringResource(R.string.sos_mensagem_nome, nome, onde)
+                                } else {
+                                    stringResource(R.string.sos_mensagem, onde)
+                                },
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
