@@ -93,6 +93,17 @@ fun RegisterPage(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Nome do app e slogan em cima, igual ao Login
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleLarge
+        )
+        Text(
+            text = stringResource(R.string.slogan_marca),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.size(16.dp))
         Text(
             text = stringResource(R.string.cadastro_titulo),
             style = MaterialTheme.typography.headlineMedium

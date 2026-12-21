@@ -99,6 +99,12 @@ fun LoginPage(modifier: Modifier = Modifier) {
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.displaySmall
         )
+        // Slogan da marca: menor que o nome e na cor de apoio do tema
+        Text(
+            text = stringResource(R.string.slogan_marca),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(modifier = Modifier.size(8.dp))
         Text(
             text = stringResource(R.string.login_titulo),

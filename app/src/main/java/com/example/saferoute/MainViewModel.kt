@@ -228,9 +228,19 @@ class MainViewModel(
         return null
     }
 
+    // true = acabou de confirmar "Cheguei bem": a MainActivity mostra o "Tá safe!" e zera isso.
+    // Fica aqui (e não na tela) porque a confirmação pode vir do botão, do diálogo ou da notificação
+    var chegouBem by mutableStateOf(false)
+        private set
+
+    fun avisoChegouBemMostrado() {
+        chegouBem = false
+    }
+
     // RF11: "Cheguei bem". O trajeto vai para o histórico
     fun encerrarTrajeto() {
         val trajeto = trajetoAtual ?: return
+        chegouBem = true
         jobCheckin?.cancel()
         // Chegou: o aviso de check-in não faz mais sentido (nem o que já está na barra)
         monitor.cancelarCheckin()

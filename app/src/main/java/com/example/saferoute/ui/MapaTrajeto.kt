@@ -44,6 +44,7 @@ fun MapaTrajeto(
     val context = LocalContext.current
     // Marker não é @Composable de texto, então o texto é lido aqui fora
     val tituloDestino = stringResource(R.string.lugar_marcador_destino)
+    val tituloSos = stringResource(R.string.titulo_sos)
 
     // O mapa em si não precisa de permissão. Ela só serve para o ponto azul da posição da pessoa
     var temPermissao by remember {
@@ -92,7 +93,7 @@ fun MapaTrajeto(
             key(it.latitude, it.longitude) {
                 Marker(
                     state = rememberMarkerState(position = LatLng(it.latitude, it.longitude)),
-                    title = "SOS",
+                    title = tituloSos,
                     snippet = it.endereco
                 )
             }

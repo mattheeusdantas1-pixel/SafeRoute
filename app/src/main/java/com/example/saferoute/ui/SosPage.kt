@@ -3,6 +3,7 @@ package com.example.saferoute.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +63,13 @@ fun SosPage(
 
     var segundos by rememberSaveable { mutableStateOf(CONTAGEM_SOS_SEGUNDOS) }
     var confirmando by rememberSaveable { mutableStateOf(false) }
+
+    // Botão Voltar do aparelho: não pode sair do SOS sem querer.
+    // Na contagem não tem confirmação, então não faz nada (quem cancela é o botão da tela).
+    // Com o SOS ativo, abre a mesma confirmação do botão Encerrar
+    BackHandler(enabled = sos != null) {
+        if (segundos == 0) confirmando = true
+    }
 
     // Quando o SOS acaba (cancelou ou encerrou), sai da tela
     LaunchedEffect(sos == null) {

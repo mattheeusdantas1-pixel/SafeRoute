@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -148,6 +149,15 @@ class MainActivity : ComponentActivity() {
                 }
                 addOnNewIntentListener(ouvinte)
                 onDispose { removeOnNewIntentListener(ouvinte) }
+            }
+
+            // "Tá safe!" quando a pessoa confirma que chegou bem (botão, diálogo ou notificação).
+            // Depois de mostrar, zera o aviso pra não repetir
+            LaunchedEffect(viewModel.chegouBem) {
+                if (viewModel.chegouBem) {
+                    Toast.makeText(this@MainActivity, R.string.trajeto_ta_safe, Toast.LENGTH_SHORT).show()
+                    viewModel.avisoChegouBemMostrado()
+                }
             }
 
             // Android 13 ou mais: pede a permissão de notificação (sem ela o lembrete não aparece).

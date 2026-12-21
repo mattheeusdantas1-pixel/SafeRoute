@@ -10,7 +10,6 @@
 
     <!-- Textos provisórios da fase 1 (as telas de verdade vêm nas próximas fases) -->
     <string name="titulo_sos">SOS</string>
-    <string name="pagina_em_construcao">Tela em construção</string>
     <string name="botao_sos">SOS</string>
     <string name="voltar">Voltar</string>
     <string name="ola_usuario">Olá, %1$s</string>
@@ -143,6 +142,8 @@
     <string name="clima_agora_linha">%1$s, %2$.0f°C</string>
     <string name="clima_previsao">Previsão do destino</string>
     <string name="lugar_erro_nome">Não foi possível descobrir o nome desse lugar. Confira a internet e tente de novo.</string>
+    <string name="slogan_marca">Tá safe!</string>
+    <string name="trajeto_ta_safe">Tá safe! Você chegou bem.</string>
     <string name="localizacao_minha_posicao">Minha posição</string>
     <string name="sos_localizacao_indisponivel">localização indisponível</string>
 </resources>

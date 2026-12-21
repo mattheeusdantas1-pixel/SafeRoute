@@ -1,12 +1,8 @@
 package com.example.saferoute.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,24 +40,6 @@ import com.example.saferoute.ui.theme.NoitePetroleo
 import com.example.saferoute.ui.theme.Petroleo
 import com.example.saferoute.ui.theme.SosVermelho
 import com.example.saferoute.ui.theme.VerdeAgua
-
-// Tela provisória: título + "em construção" + o que mais a tela quiser pôr embaixo
-@Composable
-fun PaginaProvisoria(
-    titulo: String,
-    modifier: Modifier = Modifier,
-    conteudo: @Composable ColumnScope.() -> Unit = {}
-) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(text = titulo, style = MaterialTheme.typography.headlineMedium)
-        Text(text = stringResource(R.string.pagina_em_construcao))
-        conteudo()
-    }
-}
 
 @Composable
 fun DataField(
