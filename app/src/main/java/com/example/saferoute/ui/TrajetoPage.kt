@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import com.example.saferoute.model.Clima
 import com.example.saferoute.model.Localizacao
 import com.example.saferoute.ui.theme.NoitePetroleo
 import com.example.saferoute.ui.theme.VerdeAgua
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -122,7 +124,12 @@ fun TrajetoPage(
     val trajeto = viewModel.trajetoAtual
     val usuario = viewModel.usuario.collectAsStateWithLifecycle().value
 
-    var destino by rememberSaveable { mutableStateOf("") }
+    // O texto do destino mora no LugarViewModel. Main.immediate: atualiza na mesma hora,
+    // senão o cursor do campo pode pular enquanto a pessoa digita
+    val destino = lugarViewModel.consulta
+        .collectAsStateWithLifecycle(context = Dispatchers.Main.immediate).value
+    val carregando = lugarViewModel.carregando.collectAsStateWithLifecycle().value
+    val sugestoes = lugarViewModel.sugestoes.collectAsStateWithLifecycle().value
     // Onde o destino fica no mapa. Só em memória: se a tela for recriada, o app procura de novo ao iniciar
     var destinoLocal by remember { mutableStateOf<Localizacao?>(null) }
     var minutos by rememberSaveable { mutableStateOf("30") }   // RN12: sugestão de 30 min
@@ -146,10 +153,7 @@ fun TrajetoPage(
     if (viewModel.checkinPendente && trajeto != null) {
         CheckinDialog(
             podeAdiar = trajeto.adiamentos < MAX_ADIAMENTOS,
-            onCheguei = {
-                lugarViewModel.limparSugestoes()
-                viewModel.encerrarTrajeto()
-            },
+            onCheguei = { viewModel.encerrarTrajeto() },
             onAdiar = { erro = viewModel.adiarChegada() }
         )
     }
@@ -166,32 +170,38 @@ fun TrajetoPage(
         if (trajeto == null) {
             // Ainda não tem trajeto: mostra o formulário.
             // O botão fica logo abaixo dos campos para não sumir atrás do teclado.
+
+            // Toda vez que o formulário aparece, o campo começa limpo
+            LaunchedEffect(Unit) {
+                lugarViewModel.limpar()
+                destinoLocal = null
+            }
             DataField(
                 label = stringResource(R.string.trajeto_campo_destino),
                 value = destino,
                 // Texto editado à mão: o marcador antigo não vale mais
                 onValueChange = {
-                    destino = it
                     destinoLocal = null
                     erro = null
-                    lugarViewModel.buscar(it)
+                    lugarViewModel.mudarConsulta(it)
                 },
                 modifier = Modifier.fillMaxWidth()
             )
             // Sugestões em Column com forEach (não LazyColumn), por causa da rolagem da tela
-            if (lugarViewModel.sugestoes.isNotEmpty()) {
+            // Barrinha enquanto a busca não volta
+            if (carregando) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (sugestoes.isNotEmpty()) {
                 Card(modifier = Modifier.fillMaxWidth(), colors = coresCard()) {
                     Column {
-                        lugarViewModel.sugestoes.take(4).forEach { lugar ->
+                        sugestoes.take(4).forEach { lugar ->
                             Text(
                                 text = lugar.endereco ?: "",
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        destino = lugar.endereco ?: ""
                                         destinoLocal = lugar
-                                        lugarViewModel.limparSugestoes()
+                                        lugarViewModel.escolher(lugar.endereco ?: "")
                                     }
                                     .padding(16.dp)
                             )
@@ -229,8 +239,9 @@ fun TrajetoPage(
             MensagemErro(erro)
             Button(
                 onClick = {
-                    lugarViewModel.limparSugestoes()
-                    val previsao = System.currentTimeMillis() + (minutos.toLongOrNull() ?: 0L) * 60_000L
+                    // Esconde as sugestões sem apagar o que está no campo
+                    lugarViewModel.escolher(destino)
+                    val previsao =System.currentTimeMillis() + (minutos.toLongOrNull() ?: 0L) * 60_000L
                     if (destino.isNotBlank() && destinoLocal == null) {
                         // Digitou mas não escolheu no mapa: procura o lugar. Se não achar
                         // (lugar nulo), o trajeto começa do mesmo jeito, só sem marcador
@@ -259,7 +270,7 @@ fun TrajetoPage(
                 aoSegurar = { ponto ->
                     lugarViewModel.nomeDoLugar(ponto) { lugar ->
                         if (lugar != null) {
-                            destino = lugar.endereco ?: ""
+                            lugarViewModel.escolher(lugar.endereco ?: "")
                             destinoLocal = lugar
                             erro = null
                         } else {
@@ -369,10 +380,7 @@ fun TrajetoPage(
             }
             MensagemErro(erro)
             Button(
-                onClick = {
-                    lugarViewModel.limparSugestoes()
-                    viewModel.encerrarTrajeto()
-                },
+                onClick = { viewModel.encerrarTrajeto() },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 colors = coresBotaoPositivo()
             ) {

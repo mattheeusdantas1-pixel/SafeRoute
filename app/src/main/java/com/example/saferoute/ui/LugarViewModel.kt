@@ -1,9 +1,6 @@
 package com.example.saferoute.ui
 
 import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.saferoute.api.WeatherService
@@ -13,11 +10,19 @@ import com.example.saferoute.model.Clima
 import com.example.saferoute.model.Localizacao
 import com.example.saferoute.model.Previsao
 import com.google.android.gms.maps.model.LatLng
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
 
 // Chave do clima e da previsão: o ponto no formato "lat,lng", que a API entende
 fun chaveDoLocal(local: Localizacao): String = "${local.latitude},${local.longitude}"
@@ -64,46 +69,91 @@ class LugarViewModel(private val service: WeatherService) : ViewModel() {
         }
     }
 
-    // Sugestões da busca enquanto a pessoa digita
-    var sugestoes by mutableStateOf<List<Localizacao>>(emptyList())
-        private set
+    // ===== Campo de destino e sugestões =====
 
-    // Busca em andamento, para poder cancelar quando a pessoa digita rápido
-    private var busca: Job? = null
+    // O que está escrito no campo
+    private val _consulta = MutableStateFlow("")
+    val consulta = _consulta.asStateFlow()
 
-    fun buscar(texto: String) {
-        // Cancela a busca anterior para uma resposta velha não sobrescrever a nova
-        busca?.cancel()
-        if (texto.length < 3) {
-            sugestoes = emptyList()
-            return
-        }
-        busca = viewModelScope.launch {
-            runCatching {
-                service.search(texto)
-            }.onSuccess { res ->
-                // null é resposta sem corpo: mantém as sugestões como estavam
-                res?.let { lista ->
-                    sugestoes = lista.mapNotNull { item ->
-                        val lat = item.lat
-                        val lon = item.lon
-                        val nome = item.name
-                        if (lat != null && lon != null && nome != null) {
-                            // Nome e região, para diferenciar cidades com o mesmo nome
-                            Localizacao(lat, lon, listOfNotNull(nome, item.region).joinToString(", "))
-                        } else null
+    // true enquanto está esperando a API responder
+    private val _carregando = MutableStateFlow(false)
+    val carregando = _carregando.asStateFlow()
+
+    private val _sugestoes = MutableStateFlow<List<Localizacao>>(emptyList())
+    val sugestoes = _sugestoes.asStateFlow()
+
+    // Nome que a pessoa já escolheu (na sugestão ou no mapa): esse não precisa buscar
+    private var escolhido: String? = null
+
+    // O init vem depois dos flows de cima, senão eles ainda não existiriam
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    private fun observarConsulta() {
+        viewModelScope.launch {
+            _consulta
+                // Espera a pessoa parar de digitar. Campo limpo ou nome escolhido passa na hora,
+                // para cancelar logo a busca que estiver no meio
+                .debounce { texto ->
+                    if (texto.isEmpty() || texto == escolhido) 0.milliseconds else 400.milliseconds
+                }
+                .map { it.trim() }
+                .distinctUntilChanged()   // ignora o mesmo texto repetido
+                .mapLatest { texto ->     // chegou texto novo: cancela a busca anterior
+                    if (texto.length < 3 || texto == escolhido?.trim()) {
+                        _carregando.value = false
+                        emptyList<Localizacao>()
+                    } else {
+                        _carregando.value = true
+                        buscarLugares(texto)
                     }
                 }
-            }.onFailure {
-                // Falhou ou foi cancelada: não mexe nas sugestões
-                Log.w("SafeRoute WARNING", "" + it.message)
-            }
+                .collect { lugares ->
+                    _carregando.value = false
+                    _sugestoes.value = lugares
+                }
         }
     }
 
-    fun limparSugestoes() {
-        busca?.cancel()
-        sugestoes = emptyList()
+    init {
+        observarConsulta()
+    }
+
+    private suspend fun buscarLugares(texto: String): List<Localizacao> {
+        return try {
+            service.search(texto)?.mapNotNull { item ->
+                val lat = item.lat
+                val lon = item.lon
+                val nome = item.name
+                if (lat != null && lon != null && nome != null) {
+                    // Nome e região, para diferenciar cidades com o mesmo nome
+                    Localizacao(lat, lon, listOfNotNull(nome, item.region).joinToString(", "))
+                } else null
+            } ?: emptyList()
+        } catch (e: CancellationException) {
+            throw e   // cancelamento não é erro, deixa passar
+        } catch (e: Exception) {
+            // Sem internet: fica sem sugestões e o app não fecha
+            Log.w("SafeRoute WARNING", "" + e.message)
+            emptyList()
+        }
+    }
+
+    // A pessoa digitou: volta a buscar
+    fun mudarConsulta(valor: String) {
+        escolhido = null
+        _consulta.update { valor }
+    }
+
+    // Preenche o campo com um lugar escolhido, sem buscar de novo
+    fun escolher(nome: String) {
+        escolhido = nome
+        _consulta.update { nome }
+        _sugestoes.update { emptyList() }
+    }
+
+    fun limpar() {
+        escolhido = null
+        _consulta.update { "" }
+        _sugestoes.update { emptyList() }
     }
 
     // Clima atual guardado por ponto. Flow: quando o mapa muda, a tela que coleta recompõe
