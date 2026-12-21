@@ -76,6 +76,8 @@ dependencies {
     // Prática 04: Google Maps
     implementation("com.google.android.gms:play-services-maps:20.0.0")
     implementation("com.google.android.gms:play-services-location:21.4.0")
+    // Deixa usar await() nas respostas do Google, como a da localização
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
     implementation("com.google.maps.android:maps-compose:9.0.0")
 
     // Prática 05: Firebase Auth

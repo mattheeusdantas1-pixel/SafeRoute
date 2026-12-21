@@ -88,11 +88,14 @@ fun MapaTrajeto(
         onMapLongClick = { aoSegurar?.invoke(it) }
     ) {
         localizacao?.let {
-            Marker(
-                state = rememberMarkerState(position = LatLng(it.latitude, it.longitude)),
-                title = "SOS",
-                snippet = it.endereco
-            )
+            // Mesmo esquema do destino: com o key o marcador acompanha quando a posição muda
+            key(it.latitude, it.longitude) {
+                Marker(
+                    state = rememberMarkerState(position = LatLng(it.latitude, it.longitude)),
+                    title = "SOS",
+                    snippet = it.endereco
+                )
+            }
         }
         destino?.let {
             // key faz um estado novo de marcador a cada destino, senão ele ficaria na posição antiga

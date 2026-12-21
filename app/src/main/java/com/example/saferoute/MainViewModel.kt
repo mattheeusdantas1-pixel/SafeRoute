@@ -14,6 +14,7 @@ import com.example.saferoute.model.Trajeto
 import com.example.saferoute.monitor.TrajetoMonitor
 import com.example.saferoute.repo.Repository
 import com.example.saferoute.ui.nav.Route
+import com.example.saferoute.util.LocalizacaoAparelho
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.Job
@@ -37,10 +38,12 @@ private const val ADIAMENTO_MS = 15 * MINUTO
 const val TEMPO_RESPOSTA_CHECKIN_MS = 5 * MINUTO
 
 // O ViewModel não fala com o Firebase nem com o Room direto: usa o Repository e lê os flows dele.
-// O lembrete em background também não é com ele: quem liga e desliga é o TrajetoMonitor
+// O lembrete em background também não é com ele: quem liga e desliga é o TrajetoMonitor.
+// E a posição do aparelho quem busca é o LocalizacaoAparelho
 class MainViewModel(
     private val repository: Repository,
-    private val monitor: TrajetoMonitor
+    private val monitor: TrajetoMonitor,
+    private val localizacao: LocalizacaoAparelho
 ) : ViewModel() {
     // ===== CONTA, CONTATOS E HISTÓRICO =====
 
@@ -253,8 +256,10 @@ class MainViewModel(
         if (sosAtual == null || jobSos != null) return
         jobSos = viewModelScope.launch {
             while (sosAtual != null) {
-                // Na 2ª etapa não manda SMS de verdade: só conta e guarda a localização (fixa em Recife)
-                val local = Localizacao(latitude = -8.05, longitude = -34.9, endereco = "Recife")
+                // Ainda não manda SMS de verdade: só conta e guarda a localização.
+                // Pede a posição de novo a cada envio. Se não vier, repete a última enviada
+                // (e se nunca teve nenhuma, fica null e o SOS sai do mesmo jeito)
+                val local = localizacao.atual() ?: sosAtual?.ultimaLocalizacao
                 sosAtual = sosAtual?.copy(
                     enviosRealizados = (sosAtual?.enviosRealizados ?: 0) + 1,
                     ultimaLocalizacao = local
@@ -313,15 +318,16 @@ class MainViewModel(
     }
 }
 
-// A Factory existe porque o ViewModel precisa de dois parâmetros: o repository e o monitor
+// A Factory existe porque o ViewModel precisa de três parâmetros: o repository, o monitor e a localização
 class MainViewModelFactory(
     private val repository: Repository,
-    private val monitor: TrajetoMonitor
-) : ViewModelProvider.Factory {
+    private val monitor: TrajetoMonitor,
+    private val localizacao: LocalizacaoAparelho
+): ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MainViewModel::class.java)) {
-            return MainViewModel(repository, monitor) as T
+            return MainViewModel(repository, monitor, localizacao) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

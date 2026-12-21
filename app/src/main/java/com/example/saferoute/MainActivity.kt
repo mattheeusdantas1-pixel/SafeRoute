@@ -42,6 +42,7 @@ import com.example.saferoute.ui.nav.BottomNavItem
 import com.example.saferoute.ui.nav.MainNavHost
 import com.example.saferoute.ui.nav.Route
 import com.example.saferoute.ui.theme.SafeRouteTheme
+import com.example.saferoute.util.LocalizacaoAparelho
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -81,7 +82,11 @@ class MainActivity : ComponentActivity() {
             // não aparecem na outra se duas pessoas usarem o mesmo celular
             val uid = Firebase.auth.currentUser?.uid ?: "sem_usuario"
             val repository = Repository(FBDatabase(), LocalDatabase(applicationContext, "db_$uid"))
-            MainViewModelFactory(repository, TrajetoMonitor(applicationContext))
+            MainViewModelFactory(
+                repository,
+                TrajetoMonitor(applicationContext),
+                LocalizacaoAparelho(applicationContext)
+            )
         }
         // Mesmo padrão do MainViewModel: criado aqui e passado para baixo
         val lugarViewModel: LugarViewModel by viewModels {

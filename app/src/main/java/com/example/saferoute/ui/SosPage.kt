@@ -171,15 +171,18 @@ fun SosPage(
                             text = stringResource(R.string.sos_envios, sos.enviosRealizados),
                             style = MaterialTheme.typography.titleMedium
                         )
-                        sos.ultimaLocalizacao?.let {
+                        // Só mostra depois do primeiro envio. Sem posição, a mensagem vai sem o link
+                        if (sos.enviosRealizados > 0) {
+                            val onde = sos.ultimaLocalizacao?.linkMapa()
+                                ?: stringResource(R.string.sos_localizacao_indisponivel)
                             Text(
-                                text = stringResource(R.string.sos_mensagem, it.linkMapa()),
+                                text = stringResource(R.string.sos_mensagem, onde),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
                     }
                 }
-                // Mostra onde o aviso foi enviado (a localização ainda é simulada em Recife)
+                // Mostra a posição que foi enviada no último aviso
                 MapaTrajeto(
                     modifier = Modifier
                         .fillMaxWidth()
