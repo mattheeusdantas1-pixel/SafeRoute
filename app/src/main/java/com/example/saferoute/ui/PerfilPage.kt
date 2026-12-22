@@ -99,6 +99,18 @@ fun PerfilPage(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Avatar grande no topo. Sem nome salvo, usa o e-mail para tirar a inicial
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                AvatarFoto(
+                    nome = nomeSalvo.ifBlank { usuario?.email ?: "" },
+                    tamanho = 96.dp
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+
             DataField(
                 label = stringResource(R.string.campo_nome),
                 value = nome,

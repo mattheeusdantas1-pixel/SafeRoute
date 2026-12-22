@@ -1,5 +1,6 @@
 package com.example.saferoute.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,9 +9,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Schedule
@@ -67,14 +70,36 @@ private fun ItemHistorico(trajeto: Trajeto) {
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = when {
-                    seguro -> Icons.Filled.CheckCircle
-                    emAndamento -> Icons.Filled.Schedule
-                    else -> Icons.Filled.Warning
-                },
-                contentDescription = textoStatus
-            )
+            // Contêiner do ícone: círculo para o que é seguro, cantos arredondados (forma mais "pontuda")
+            // para o alerta. Assim a forma já avisa a diferença, não só a cor
+            val formaIcone = if (seguro || emAndamento) CircleShape else MaterialTheme.shapes.small
+            val fundoIcone = when {
+                seguro -> MaterialTheme.colorScheme.primaryContainer
+                emAndamento -> MaterialTheme.colorScheme.secondaryContainer
+                else -> MaterialTheme.colorScheme.errorContainer
+            }
+            val corIcone = when {
+                seguro -> MaterialTheme.colorScheme.onPrimaryContainer
+                emAndamento -> MaterialTheme.colorScheme.onSecondaryContainer
+                else -> MaterialTheme.colorScheme.onErrorContainer
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(fundoIcone, formaIcone),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = when {
+                        seguro -> Icons.Filled.CheckCircle
+                        emAndamento -> Icons.Filled.Schedule
+                        else -> Icons.Filled.Warning
+                    },
+                    contentDescription = textoStatus,
+                    tint = corIcone,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
 
             Spacer(Modifier.width(12.dp))
 

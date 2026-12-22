@@ -3,9 +3,7 @@ package com.example.saferoute.ui
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -42,8 +39,6 @@ import com.example.saferoute.MAX_CONTATOS
 import com.example.saferoute.MainViewModel
 import com.example.saferoute.R
 import com.example.saferoute.model.Contato
-import com.example.saferoute.ui.theme.NoitePetroleo
-import com.example.saferoute.ui.theme.VerdeAgua
 
 // Card em retângulo arredondado (forma "estável", da aula de IHC)
 @Composable
@@ -60,16 +55,8 @@ fun ContatoCard(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // O nome já é lido logo ao lado, então o ícone é só decoração.
-            // Quadrado arredondado, e não círculo: o círculo é só do botão SOS
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(VerdeAgua, MaterialTheme.shapes.small),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Outlined.Person, contentDescription = null, tint = NoitePetroleo)
-            }
+            // Círculo com a inicial do nome. O nome já é lido logo ao lado, então não precisa de descrição
+            AvatarFoto(nome = contato.nome)
             Spacer(modifier = Modifier.size(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = contato.nome, style = MaterialTheme.typography.titleLarge)
