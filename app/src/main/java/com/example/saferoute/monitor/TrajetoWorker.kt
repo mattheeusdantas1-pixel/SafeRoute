@@ -56,12 +56,13 @@ class TrajetoWorker(context: Context, params: WorkerParameters) : Worker(context
 
         criarCanal()
 
-        val texto = if (destino.isBlank()) "Trajeto em andamento. Toque para fazer o check-in."
-                    else "Trajeto em andamento para $destino. Toque para fazer o check-in."
+        // Os textos agora vêm do strings.xml, igual no resto do app
+        val texto = if (destino.isBlank()) applicationContext.getString(R.string.notif_trajeto_sem_destino)
+                    else applicationContext.getString(R.string.notif_trajeto_com_destino, destino)
 
         val builder = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("SafeRoute")
+            .setContentTitle(applicationContext.getString(R.string.app_name))
             .setContentText(texto)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
@@ -76,8 +77,11 @@ class TrajetoWorker(context: Context, params: WorkerParameters) : Worker(context
     // Antes disso não precisa e a classe nem existe, por isso o return
     private fun criarCanal() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val canal = NotificationChannel(CHANNEL_ID, "Trajeto", NotificationManager.IMPORTANCE_DEFAULT)
-            .apply { description = "Lembretes do trajeto em andamento" }
+        val canal = NotificationChannel(
+            CHANNEL_ID,
+            applicationContext.getString(R.string.notif_canal_nome),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply { description = applicationContext.getString(R.string.notif_canal_descricao) }
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         // Criar de novo um canal que já existe não faz nada, então não tem problema repetir
         nm.createNotificationChannel(canal)

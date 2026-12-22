@@ -146,4 +146,10 @@
     <string name="trajeto_ta_safe">Tá safe! Você chegou bem.</string>
     <string name="localizacao_minha_posicao">Minha posição</string>
     <string name="sos_localizacao_indisponivel">localização indisponível</string>
+
+    <!-- Notificação do trajeto (antes estava escrito direto no TrajetoWorker) -->
+    <string name="notif_trajeto_sem_destino">Trajeto em andamento. Toque para fazer o check-in.</string>
+    <string name="notif_trajeto_com_destino">Trajeto em andamento para %1$s. Toque para fazer o check-in.</string>
+    <string name="notif_canal_nome">Trajeto</string>
+    <string name="notif_canal_descricao">Lembretes do trajeto em andamento</string>
 </resources>
